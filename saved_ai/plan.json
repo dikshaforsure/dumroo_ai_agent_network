@@ -1,0 +1,12 @@
+{
+  "Make a 5-question Grade 6 quiz on fractions": {
+    "count": 5,
+    "grade": 6,
+    "skills": [
+      "write_questions",
+      "solve_maths",
+      "explain_steps"
+    ],
+    "topic": "fractions"
+  }
+}

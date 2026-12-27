@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network · Agent network</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body data-page="index">
+<a class="skip" href="#main">Skip to content</a>
+<header>
+<a class="brand" href="/">Agent network</a>
+<nav aria-label="Main"><a href="/">Network</a><a href="/attacks">Attacks</a></nav>
+<span id="mode" class="badge"></span>
+</header>
+<main id="main">
+<p id="notice" class="notice" role="alert" hidden></p>
+<h1>Network</h1>
+<section class="card">
+<h2>Give a task</h2>
+<form id="task-form">
+<label for="goal">What do you need?</label>
+<input id="goal" list="goals" maxlength="300" required autocomplete="off" aria-describedby="goal-hint">
+<datalist id="goals"></datalist>
+<p id="goal-hint" class="muted"></p>
+<label for="leader">Give it to</label>
+<div class="row"><select id="leader" required></select><button class="primary">Start task</button></div>
+<p class="muted">This agent leads the task and hires the others itself.</p>
+</form>
+</section>
+<section class="card">
+<div class="head"><h2>Agents</h2><button id="stop-all" class="danger">Stop all agents</button></div>
+<ul id="agents" class="list"></ul>
+</section>
+<div class="columns">
+<section class="card"><h2>Tasks</h2><ul id="tasks" class="list"></ul></section>
+<section class="card"><h2>Recent activity</h2><ol id="events" class="list"></ol></section>
+</div>
+</main>
+</body>
+</html>

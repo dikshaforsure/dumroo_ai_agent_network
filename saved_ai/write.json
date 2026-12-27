@@ -1,0 +1,51 @@
+{
+  "fractions | grade 5 | 4": [
+    {
+      "text": "Lily ate 3/4 of a pizza that was cut into 8 equal slices. How many slices did she eat?",
+      "formula": "3/4*8",
+      "answer": "6"
+    },
+    {
+      "text": "A recipe calls for 2/5 cup of sugar. If you make a batch that is twice as large, how many cups of sugar are needed?",
+      "formula": "2/5*2",
+      "answer": "4/5"
+    },
+    {
+      "text": "There are 24 students in a class. If 5/8 of them have brown eyes, how many students have brown eyes?",
+      "formula": "5/8*24",
+      "answer": "15"
+    },
+    {
+      "text": "A garden plot is divided into 12 equal sections. If 7 of the sections are planted with tomatoes, what fraction of the garden is planted with tomatoes?",
+      "formula": "7/12",
+      "answer": "7/12"
+    }
+  ],
+  "fractions | grade 6 | 5": [
+    {
+      "text": "Lily ate 3/4 of a pizza and her brother ate 1/8 of the same pizza. What fraction of the pizza is left?",
+      "formula": "1-(3/4+1/8)",
+      "answer": "1/8"
+    },
+    {
+      "text": "Meena has a ribbon 3/4 m long and a piece of 1/3 m. How much ribbon is there, in m?",
+      "formula": "3/4 - 1/3",
+      "answer": "5/12"
+    },
+    {
+      "text": "A class of 24 students each receives 3/4 of a pizza. How many whole pizzas are needed in total?",
+      "formula": "24*(3/4)",
+      "answer": "18"
+    },
+    {
+      "text": "A garden plot is 5/6 of a square meter. If you cover 2/3 of a square meter with soil, what fraction of the plot remains uncovered?",
+      "formula": "(5/6)-(2/3)",
+      "answer": "1/6"
+    },
+    {
+      "text": "Sam read 7/10 of a book, then his friend gave him another 1/5 of the same book to read. What fraction of the book has Sam read in total?",
+      "formula": "7/10+1/5",
+      "answer": "9/10"
+    }
+  ]
+}
