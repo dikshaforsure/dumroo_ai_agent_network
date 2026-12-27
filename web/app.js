@@ -33,6 +33,7 @@ function el(tag, props = {}, ...children) {
 
 const words = (text) => { const plain = text.replaceAll("_", " "); return plain[0].toUpperCase() + plain.slice(1); };
 const badge = (status, text) => el("span", { class: `badge ${TONES[status] || ""}` }, text || words(status));
+const agentBadge = (agent) => badge(agent.status === "active" && !agent.online ? "offline" : agent.status);
 const muted = (...text) => el("p", { class: "muted" }, ...text);
 const clock = (seconds) => new Date(seconds * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const readable = (text) => Object.entries(SKILLS).reduce((all, [id, name]) => all.replaceAll(id, `"${name.toLowerCase()}"`), text);
@@ -125,7 +126,7 @@ const pages = {
       fill("agents", data.agents.map((a) => el("li", { class: "agent" },
         el("div", {}, el("a", { href: `/agent?id=${a.id}`, "data-key": a.id }, a.name),
           muted(`${a.skills.map((s) => SKILLS[s]).join(", ")} · Owner: ${a.owner}`)),
-        el("span", { class: "points" }, `${a.points} points`), badge(a.status), controlButton(a))),
+        el("span", { class: "points" }, `${a.points} points`), agentBadge(a), controlButton(a))),
         "No agents yet. They join a few seconds after the network starts.");
       fill("tasks", data.tasks.map((t) => el("li", {}, el("a", { href: `/task?id=${t.id}`, "data-key": t.id }, t.goal), " ", badge(t.status),
         muted(`Led by ${t.leader} · ${clock(t.created)}`))), "No tasks yet. Give one to an agent above.");
@@ -141,7 +142,7 @@ const pages = {
       const facts = [["Owner", agent.owner], ["Can do", skills], ["Allowed to", agent.allowed.map((a) => ALLOWED[a]).join(", ") || "Nothing"],
         ["Can review others", agent.can_review ? "Yes, agents it hired" : "No, barred for a fake review"], ["Agent id", agent.id]];
       $("profile").replaceChildren(el("section", { class: "card" },
-        el("div", { class: "head" }, el("h1", {}, agent.name), el("div", { class: "row" }, el("span", { class: "points" }, `${agent.points} points`), badge(agent.status), controlButton(agent))),
+        el("div", { class: "head" }, el("h1", {}, agent.name), el("div", { class: "row" }, el("span", { class: "points" }, `${agent.points} points`), agentBadge(agent), controlButton(agent))),
         el("p", {}, agent.about), el("dl", {}, ...facts.flatMap(([name, value]) => [el("dt", {}, name), el("dd", {}, value)]))));
       fill("changes", agent.changes.map((c) => el("li", {}, el("span", { class: "points" }, `${c.change > 0 ? "+" : ""}${c.change}`), ` ${readable(c.reason)}`, muted(clock(c.time)))), "No changes yet.");
       fill("jobs", agent.jobs.map((j) => el("li", {}, j.task_id ? el("a", { href: `/task?id=${j.task_id}`, "data-key": j.id }, SKILLS[j.skill]) : `${SKILLS[j.skill]} (entry test)`, " ",

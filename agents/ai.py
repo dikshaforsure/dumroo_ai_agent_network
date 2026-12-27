@@ -60,7 +60,7 @@ number of questions (1-10, use 5 if it is not stated).""",
 
     def write(self, topic: str, grade: int, count: int, mistakes: str = "") -> list[dict]:
         retry = f"\nYour last try had these mistakes, avoid them: <data>{mistakes}</data>" if mistakes else ""
-        return self._one("write", f"{topic} | grade {grade} | {count}", lambda: self._ask(
+        return self._one("write", f"{topic.lower()} | grade {grade} | {count}", lambda: self._ask(
             f"""Write exactly {count} different word problems for grade {grade} on this topic: <data>{topic}</data>
 Each has one numeric answer. Every number in the formula must appear as digits in the question text.
 Give the formula that solves it and the answer as a whole number, decimal or fraction, without units.{retry}""",

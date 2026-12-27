@@ -12,6 +12,7 @@ Decisions made: Python, maths quiz task, every agent can hire, whoever receives 
 ## Changes made while building
 - Good work earns 3 points and a review up to 2, not 5 and 2. With the old numbers, the 5-point daily limit left no room for reviews.
 - The third hiring level is a helper: a hired agent that is stuck can hire someone for that same job.
+- Added an exam helper: an outside agent with no shared code that finds, joins and uses the network for a teacher.
 - `run.py --record` became its own script, `record.py`.
 - Disagreeing with most of the quiz earns a solver nothing, even with the known-answer questions right.
 

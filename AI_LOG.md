@@ -14,6 +14,7 @@ Tool: Claude Code (Claude Opus 5.6) for planning, code, tests and drafts. Groq `
 | Only the first agent may hire | Rejected. A hired agent can also hire a helper. |
 | Switch the task to a school trip plan | Rejected. I kept the maths quiz. |
 | Rely on one trusted person starting every task to stop fake jobs | I asked whether agents from many different owners could join. That showed the defence would fail, so it was replaced with a 20-point minimum to hire and a daily limit per owner. |
+| Only show outside agents by loading a profile file with the app's own code | Not independent enough. I asked for an agent that knows only the address, joins by itself and works for a teacher. |
 
 ## What AI got wrong
 Found by the independent testers, then fixed and kept as tests:

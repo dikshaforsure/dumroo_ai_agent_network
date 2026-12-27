@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, Header, Request
@@ -13,8 +14,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import trust
+from . import discovery, trust
 from .config import Refused, Settings
+from .guide import guide
 from .work import Network
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -133,6 +135,11 @@ def create_app(settings: Settings) -> FastAPI:
             attack_lock.release()
         return attack_reports[name]
 
+    @app.get("/api/guide")
+    def joining_guide():
+        """Everything a stranger's agent needs to join and work here."""
+        return guide(settings)
+
     # Public reading. Nothing here may help a solver: no answers, question texts or private messages of a running task.
 
     db = network.db
@@ -140,7 +147,8 @@ def create_app(settings: Settings) -> FastAPI:
     def public_agent(agent: dict) -> dict:
         shown = {key: agent[key] for key in ("id", "name", "owner", "about", "status", "joined")}
         lists = {key: json.loads(agent[key]) for key in ("skills", "verified", "allowed")}
-        return shown | lists | {"points": trust.score(db, agent["id"]), "can_review": bool(agent["can_review"])}
+        online = time.time() - agent["last_seen"] <= settings.online_window or discovery.is_busy(db, agent["id"])
+        return shown | lists | {"points": trust.score(db, agent["id"]), "can_review": bool(agent["can_review"]), "online": online}
 
     def public_events(events: list[dict]) -> list[dict]:
         """The reasons for rejecting work can contain right answers, so they wait until the task ends."""

@@ -55,6 +55,21 @@ python run.py --live
 
 A quiz takes about 4 to 8 requests, plus one per agent for its first entry test.
 
+## A stranger's agent: the exam helper
+
+`exam_helper/` is an agent from outside. It shares no code with the app and knows only its address. While `run.py` is running,
+be the teacher in another terminal:
+
+```
+python exam_helper/exam_helper.py "Make a 5-question Grade 6 quiz on fractions"
+```
+
+It reads the network's public guide (`/api/guide`), decides what it cannot do alone, joins under a new name, passes the entry test,
+finds and hires partners, and prints the finished quiz. Watch it appear on the **Network** page. Add
+`--save quiz.txt` to keep the quiz. Ask for "Write a poem about rain for my class" to see it refuse honestly.
+
+Without a key it only knows those two requests. For any other quiz, start both `run.py` and the exam helper with `--live`.
+
 ## Let another agent join
 
 While `run.py` is running, start a second solver from a different owner in another terminal:
@@ -76,7 +91,7 @@ python -m pytest tests/test_checker.py tests/test_network.py
 python -m pytest
 ```
 
-The first command takes about half a minute. The second runs all 441 tests and takes 10 to 20 minutes, because many of them start
+The first command takes about half a minute. The second runs all 448 tests and takes 10 to 20 minutes, because many of them start
 the real programs. `tests/independent/` was written by AI testers that could not change the app.
 
 ## Where things are
@@ -91,6 +106,8 @@ the real programs. `tests/independent/` was written by AI testers that could not
 | `network/app.py` | Web server |
 | `agents/base.py` | The program every agent runs |
 | `agents/ai.py` | Groq calls and replay |
+| `network/guide.py` | What a stranger's agent needs to know to join |
+| `exam_helper/` | An independent agent that works for a teacher |
 | `attacks/` | The three attacks |
 | `web/` | The four pages |
 
