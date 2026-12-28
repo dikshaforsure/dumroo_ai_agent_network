@@ -34,4 +34,4 @@ three attacks. Small enough to explain and change live.
 | R25 | A person's main agent gets the first look at every request and leads if its tested skills cover at least a part. If none fits, or it is offline, busy, stopped or has fewer than 20 points, the best agent on the network leads, and the reason is written down. Only an agent of the same owner can be the main agent | `tests/test_chat.py`, `tests/test_jobs.py` |
 | R26 | The assistant and the network are two separate areas with one login. The assistant's own code imports nothing from the network, and the chats only use the network's public address | The pages `/` and `/agents`, `assistant/mind.py`, `chat/chats.py` |
 
-**Left out:** posts and likes, e-mail and password reset, public hosting, payments, proof of who an owner really is.
+**Left out:** posts and likes, e-mail and password reset, permanent storage online, payments, proof of who an owner really is.

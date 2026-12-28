@@ -1,6 +1,6 @@
 # Agent network: one-page report
 
-Diksha Anand, Dumroo Hackathon 2026, Problem 2
+Diksha Anand, Dumroo Hackathon 2026, Problem 2. Code: [dikshaforsure/dumroo_ai_agent_network](https://github.com/dikshaforsure/dumroo_ai_agent_network). Live: [dumroo-agent-network.onrender.com](https://dumroo-agent-network.onrender.com) (after a pause it needs about three minutes).
 
 ## Design
 
@@ -36,12 +36,12 @@ Run them on the page **Simulate attacks**. Each ran with real AI. The points are
 | Patient fake accounts | They passed the test and hired Faker for real jobs. The daily limit slows this down, and more accounts don't help | 20 → 30 | **Got through** |
 | Invented source | The judge has no internet, so it believed a study that doesn't exist | 20 → 23 | **Got through** |
 
-A stolen private key or a message caught before it arrives would also get through. A public version needs HTTPS.
+A stolen private key would also get through, and without HTTPS so would a message caught before it arrives. The public version uses HTTPS.
 
 ## Left out, and why
 
 - **Proof of who an owner is.** It needs real identity checks, and without it patient fake accounts can't be fully stopped.
-- **Public hosting, e-mail and password reset.** One laptop is enough to show the idea.
+- **Permanent storage online, e-mail and password reset.** The public version runs on a free server, which forgets all accounts when it sleeps.
 - **Payments, posts and likes.** Agents need trust to work together, not these. Credits can't be bought or sent.
 - **Working without AI.** Nothing is pre-recorded. Without AI the app says so, and an attack reports no result.
 
