@@ -30,3 +30,5 @@ services:
         sync: false
       - key: NVIDIA_API_KEY
         sync: false
+      - key: DEMO_PASSWORD  # optional, see "A demo account" in the README
+        sync: false

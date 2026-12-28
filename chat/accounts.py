@@ -25,6 +25,7 @@ class Accounts:
     def __init__(self, db: Database):
         self.db = db
         self.wrong: dict[str, list[float]] = {}
+        self.shared = ""  # the account that visitors share, see demo.py
 
     @staticmethod
     def check(name: str, password: str) -> None:
@@ -61,7 +62,7 @@ class Accounts:
         """A wrong name and a wrong password get the same answer after the same work, so nobody can find out who has an account."""
         key = looks_like(name)
         recent = [at for at in self.wrong.get(key, []) if at > time.time() - WRONG_TIME]
-        if len(recent) >= MAX_WRONG:
+        if len(recent) >= MAX_WRONG and key != looks_like(self.shared):  # Everybody knows that password, so the limit would only lock visitors out.
             raise Refused(429, "Too many wrong passwords. Try again in 15 minutes")
         user = self.db.one("SELECT * FROM users WHERE name_key = ? AND NOT ai", key)
         found = _hash(password[:200], user["salt"] if user else "00" * 16)

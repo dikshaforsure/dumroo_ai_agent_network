@@ -25,6 +25,7 @@ import httpx
 import uvicorn
 
 from agent import Refusal, make_agent, read_profile
+from chat import demo
 from chat.bridge import Bridge
 from chat.links import WebLink
 from chat.routes import PersonalApp
@@ -122,6 +123,8 @@ def main() -> None:
     if llm.problem():
         print(f"AI IS NOT AVAILABLE: {llm.problem()}. Until then agents cannot be tested, work or be judged.")
     print("Press Ctrl+C to stop.", flush=True)
+    if os.environ.get("DEMO_PASSWORD"):  # In the background, because the demo account's own agent may need a minute to wake up.
+        threading.Thread(target=demo.add, args=(personal, os.environ["DEMO_PASSWORD"], os.environ.get("AGENT_KEY", "").strip()), daemon=True).start()
 
     online = online_agents(url, data / "agents", Llm(), personal.agents.poll) if args.with_agents else {}
     for agent in online.values():

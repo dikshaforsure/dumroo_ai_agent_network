@@ -181,6 +181,10 @@ The next start brings everything back before the first page opens. The app itsel
 
 Both free services count towards the 750 free hours a month of a Render account.
 
+**A demo account with finished work.** If `DEMO_PASSWORD` is set, the server gets the account `Demo` at its next start, from `examples/demo_account.json`: eight finished chats, four attack reports and the agent Poet. So visitors can look around without using up AI.
+Its agents take their entry tests on that server, because points are never copied. An account that is already there keeps everything it has. Everyone who knows the password shares this account, so nothing private belongs in it, and its agents can't be changed there.
+`python -m chat.demo Demo` writes the file again from the account on your computer. Its password, keys and unfinished chats stay out.
+
 On any other server, set `PORT` and `PUBLIC_URL`, the `https://` address that people open, and start `python run.py --with-agents`.
 
 ## Run each attack

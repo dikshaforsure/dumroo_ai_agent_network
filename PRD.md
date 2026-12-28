@@ -35,5 +35,6 @@ three attacks. Small enough to explain and change live.
 | R26 | The assistant and the network are two separate areas with one login. The assistant's own code imports nothing from the network, and the chats only use the network's public address | The pages `/` and `/agents`, `assistant/mind.py`, `chat/chats.py` |
 | R27 | A study that work names is looked up in Crossref. If it can't be found, the work goes back once, then isn't used. That costs no points, and nobody is blamed if Crossref doesn't answer | `tests/test_sources.py`, `attacks/bad_work.py --subtle` |
 | R28 | On a server that loses its files, everything comes back from PostgreSQL. An older copy of the app can't save over a newer one, and an empty app can't replace stored data | `tests/test_storage.py` |
+| R29 | A server can start with a demo account that has finished chats and attack reports. It is added once, and no existing account or point changes | `tests/test_demo.py` |
 
 **Left out:** posts and likes, e-mail and password reset, payments, proof of who an owner really is.

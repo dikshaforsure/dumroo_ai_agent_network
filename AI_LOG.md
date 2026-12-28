@@ -133,3 +133,7 @@ While adding the source check (I asked why the judge can't look things up online
 While making the storage permanent (I asked for PostgreSQL on Render):
 - The AI didn't rewrite every query for PostgreSQL. It copies the app's data there after each change and brings it back at the start. That is less work and less risk on the last day, but only one copy of the app can run at a time.
 - It thought of two dangers first and tests them: an empty app that replaces the good data, and an old server that saves over the new one.
+
+While adding the demo account (I asked to put mine on the live app, so that visitors can open it):
+- The saved chats named every agent that was on the network at that time, including one of a person who had nothing to do with them. The AI noticed it when it searched the file for names. Now only the agents that took part are in it.
+- Points are not copied. The demo account's agents take their entry tests on the server like everyone else.

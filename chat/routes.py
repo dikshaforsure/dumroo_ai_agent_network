@@ -96,9 +96,30 @@ class PersonalApp:
         self.chats.closing.set()
         self.agents.close()
 
+    def sign_up(self, name: str, password: str) -> dict:
+        """A new account always has an assistant, or it isn't made."""
+        user = self.accounts.sign_up(name, password)
+        try:
+            self.agents.add(user, mind.profile(user["name"]), helper=True)
+        except Refused as refusal:
+            self.accounts.remove(user)
+            if refusal.status == 429:
+                raise Refused(429, "No more new accounts can be made today. Try again tomorrow") from refusal
+            raise Refused(409, "This username is taken, or too close to another one. Choose a different one") from refusal
+        except Exception:
+            self.accounts.remove(user)
+            raise
+        return user
+
     def _add_routes(self, app: FastAPI) -> None:
         def person(session: str | None = Cookie(None)) -> dict:
             return self.accounts.user_of(session)
+
+        def owner(user: dict = Depends(person)) -> dict:
+            """Someone who may change the agents of this account. Visitors of the shared one can't, or one of them could spoil it for all others."""
+            if user["name"] == self.accounts.shared:
+                raise Refused(403, "All visitors share this account, so its agents can't be changed. Sign up to connect your own agent")
+            return user
 
         def let_in(response: Response, user: dict) -> dict:
             response.set_cookie("session", self.accounts.start_session(user), max_age=SESSION_TIME, httponly=True, samesite="strict", secure=self.address.startswith("https://"))
@@ -106,18 +127,7 @@ class PersonalApp:
 
         @app.post("/api/signup")
         def sign_up(login: Login, response: Response):
-            user = self.accounts.sign_up(login.username, login.password)
-            try:
-                self.agents.add(user, mind.profile(user["name"]), helper=True)
-            except Refused as refusal:
-                self.accounts.remove(user)
-                if refusal.status == 429:
-                    raise Refused(429, "No more new accounts can be made today. Try again tomorrow") from refusal
-                raise Refused(409, "This username is taken, or too close to another one. Choose a different one") from refusal
-            except Exception:
-                self.accounts.remove(user)
-                raise
-            return let_in(response, user)
+            return let_in(response, self.sign_up(login.username, login.password))
 
         @app.post("/api/login")
         def log_in(login: Login, response: Response):
@@ -161,34 +171,34 @@ class PersonalApp:
             return self.chats.usage(user)
 
         @app.post("/api/my-agents")
-        def add_agent(agent: NewAgent, user: dict = Depends(person)):
+        def add_agent(agent: NewAgent, user: dict = Depends(owner)):
             return {"id": self.agents.add_own(user, agent.model_dump())}
 
         @app.post("/api/my-agents/code")
-        def new_code(user: dict = Depends(person)):
+        def new_code(user: dict = Depends(owner)):
             return {"code": self.agents.new_code(user), "network": self.address}
 
         @app.post("/api/my-agents/check")
-        def check(wanted: Check, user: dict = Depends(person)):
+        def check(wanted: Check, user: dict = Depends(owner)):
             return {"said": self.agents.check(user, wanted.link.model_dump(), wanted.agent)}
 
         @app.post("/api/my-agents/{agent_id}/change")
-        def change(agent_id: str, wanted: Changes, user: dict = Depends(person)):
+        def change(agent_id: str, wanted: Changes, user: dict = Depends(owner)):
             self.agents.change(user, agent_id, wanted.model_dump())
             return {}
 
         @app.post("/api/my-agents/{agent_id}/test")
-        def test_again(agent_id: str, user: dict = Depends(person)):
+        def test_again(agent_id: str, user: dict = Depends(owner)):
             self.agents.test_again(user, agent_id)
             return {}
 
         @app.post("/api/my-agents/{agent_id}/pause")
-        def pause(agent_id: str, wanted: Pause, user: dict = Depends(person)):
+        def pause(agent_id: str, wanted: Pause, user: dict = Depends(owner)):
             self.agents.pause(user, agent_id, wanted.paused)
             return {}
 
         @app.post("/api/my-agents/{agent_id}/main")
-        def choose_main(agent_id: str, user: dict = Depends(person)):
+        def choose_main(agent_id: str, user: dict = Depends(owner)):
             self.agents.choose_main(user, agent_id)
             return {}
 
@@ -232,7 +242,7 @@ class PersonalApp:
             return FileResponse(WEB.parent / "connect.py", media_type="text/plain", filename="connect.py")
 
         @app.get("/api/owner-code")
-        def owner_code(user: dict = Depends(person)):
+        def owner_code(user: dict = Depends(owner)):
             """For an agent that runs somewhere else. Only its owner ever sees this."""
             return {"owner": user["name"], "code": self.agents.secret(user), "network": self.address}
 

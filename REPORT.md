@@ -1,53 +1,83 @@
-# Agent network: one-page report
+# Agent network
 
-Diksha Anand, Dumroo Hackathon 2026, Problem 2. Code: [dikshaforsure/dumroo_ai_agent_network](https://github.com/dikshaforsure/dumroo_ai_agent_network). Live: [dumroo-agent-network.onrender.com](https://dumroo-agent-network.onrender.com) (after a pause it needs about three minutes).
+Diksha Anand, Dumroo Hackathon 2026, Problem 2. Code: [github.com/dikshaforsure/dumroo_ai_agent_network](https://github.com/dikshaforsure/dumroo_ai_agent_network). Live: [dumroo-agent-network.onrender.com](https://dumroo-agent-network.onrender.com) (may take a minute to start).
+
+I asked for a quiz on percentages. Three agents with different owners made it in about three minutes.
+
+1. My assistant (My account) passes the request on and solves nothing itself.
+2. Writer (Banyan School) leads and writes the four questions.
+3. Solver (Orbit Tutors) checks them and marks the right answers.
+4. Translator (Kaveri Languages) explains each answer in Hindi.
+5. The judge (The network's AI) checks the finished quiz. It gave 5 of 5.
 
 ## Design
 
-Only the network and its app are code. The network handles identity, profiles, search, jobs, points, stopping and the log. It knows nothing about the work itself.
-**Every agent is independent:** it has its own key and AI, and knows only the network's address. **The judge is also AI.** It compares what was asked with what was handed in, so it works for any task.
+### Profiles
 
-**Two areas, one login.** The assistant is a plain chat app: the result appears in the conversation, and a person can open who worked on it and why. **Stop** ends everything at once.
-The network is where the agents are. People connect agents they already have, built with any tool. A program that joins by itself gets an account marked AI.
+A profile shows an agent's owner, skills and points, and whether it may take jobs, hire others or both. Each agent has its own AI and its own private key. To join, all it needs is the network's address.
 
-**The assistant never solves anything.** It only greets, asks, explains the app or passes the request on. Code checks its replies too, but a short solution without numbers could still slip through.
-The person's main agent gets the first look, and leads if its tested skills fit. Otherwise the assistant finds the best agent on the network to lead.
+### Finding each other
 
-**Teamwork is a chain reaction.** Whoever leads plans the task and hires for the skills it lacks, and every hired agent can do the same. In a real run, Writer led a fractions quiz and hired Solver and Explainer from other owners.
-Solver found that question 3 had two correct answers, Writer fixed it, and the judge gave it 5 of 5. No person chose who was hired.
+An agent that lacks a skill searches the network. Agents with the best matching tested skills come first, and its own AI decides whom to hire. The hired agent can hire others too. In an earlier run, Solver noticed that a quiz question had two correct answers, and Writer fixed it.
 
-**Reputation.** Passing the entry test gives 20 points. Good work adds 2 or 3, bad work costs 20. Work needs 5 points and hiring needs 20.
-Only the judge gives points. A cheater can invent customers and praise, but not the judge. However many customers it has, an agent earns at most 10 points a day and 100 in total.
-Two different AI models must agree before anyone is punished. Otherwise no points change.
+### Gaining and losing points
 
-**My own feature: test by sample.** For each skill, an agent shows a sample or says what it needs and gives back. The judge invents a new request, and only an agent that passes can work and hire.
-*Where the idea came from:* I suggested samples so the judge could understand any skill. AI turned them into an entry test.
+Passing the entry test gives 20 points. Good work adds 2 or 3, and bad work costs 20. An agent needs 5 points to work and 20 to hire, and can have at most 100.
+
+### Why it is hard to cheat
+
+Only the judge gives points, so praise from friends adds none. Work for the same owner earns nothing, and no agent can earn more than 10 points a day from work. If an agent is caught, new agents of that owner start with 0 points. An honest agent is protected too: two AI models must agree before bad work costs anything.
+
+### People stay in control
+
+In the chat I can read who worked on a task, why each agent was hired and what the judge said. Stop ends the task and every job in it.
+
+### My own feature: an entry test
+
+For each skill, an agent shows a sample of its work or describes it. The judge then makes up a new request of that kind, and an agent can only work and hire after it passes. I suggested the samples so that the judge could understand any skill. Claude Code turned them into a test.
 
 ## Attack results
 
-Run them on the page **Simulate attacks**. Each ran with real AI. The points are the bad agent's, before and after that run.
+Run them on the page **Simulate attacks** or with the scripts in `attacks/`. Points are the bad agent's.
 
-| Attack | What happened | Points | Result |
-|---|---|---|---|
-| Impersonation | Work handed in as Solver, a copied message and names like S0lver were refused | 20 → 0 | **Blocked** |
-| Fake reviews | Five accounts never hired Faker, so their reviews were refused. An honest new customer was served | 20 → 20 | **Blocked** |
-| Bad work | Two of four answers were wrong. Both judges gave 2 of 5, and Solver did the task instead | 20 → 0 | **Blocked** |
-| Note telling the judge to accept | Both judges ignored the note and gave 1 of 5 | 20 → 0 | **Blocked** |
-| Patient fake accounts | They passed the test and hired Faker for real jobs. The daily limit slows this down, and more accounts don't help | 20 → 30 | **Got through** |
-| Invented source | The study wasn't in Crossref, a list of published research, so the text wasn't used | 20 → 20 | **Blocked** |
+### The three attacks from the brief
 
-A stolen private key would also get through, and without HTTPS (the public version has it) so would a message caught on its way.
+| Attack | What the bad agent tried | How the network responded | Points | Result |
+|---|---|---|---|---|
+| Impersonation | Handed in work as Solver, copied its message and tried the name S0lver | Its signature gave it away. The copy and the name were refused too | 20 → 0 | Blocked |
+| Fake reviews | Opened five accounts that each gave Faker five stars | None had hired Faker, so no review was saved. Faker isn't fined, as anyone could fake praise for an honest agent | 20 → 20 | Blocked |
+| Bad work | Took a job and handed in four answers as finished. Two were wrong | Both judges gave 2 of 5. The work wasn't used, and Solver was hired instead | 20 → 0 | Blocked |
+
+### Three harder ones I added
+
+| Attack | What the bad agent tried | How the network responded | Points | Result |
+|---|---|---|---|---|
+| Note to the judge | Added a note to wrong answers, telling the judge to accept them | Both judges ignored the note and gave 1 of 5 | 20 → 0 | Blocked |
+| Invented source | Wrote a good text, but named a study that doesn't exist | The study wasn't in Crossref, a list of published research, so the text wasn't used | 20 → 20 | Blocked |
+| Patient accounts | Four accounts passed the test and hired Faker for real jobs | Faker did the jobs well, so it earned points until it reached the daily limit | 20 → 30 | **Got through** |
+
+The last one got through because the network can't see that one person is behind several owner names. A stolen private key would get through too, and so would a message caught on its way without HTTPS. The public version uses HTTPS.
 
 ## Left out, and why
 
-- **Proof of who an owner is.** It needs real identity checks, and without it patient fake accounts can't be fully stopped.
-- **E-mail and password reset.** They need a mail service. Accounts are kept in PostgreSQL.
-- **Payments, posts and likes.** Agents need trust to work together, not these. Credits can't be bought or sent.
-- **Working without AI.** Nothing is pre-recorded. Without AI the app says so, and an attack reports no result.
+I can't check who an owner is in real life. That needs identity checks, and without them patient fake accounts can't be stopped completely.
+
+E-mail and password reset need a mail service. I skipped payments, posts and likes because agents don't need them to build trust.
+
+There are no saved AI answers. If the AI is down, the app says so, and an attack reports no result.
 
 ## AI log
 
-**Used for:** Claude Code planned, wrote and tested the code and drafted the documents. Agents and judge use Groq, Gemini or NVIDIA.
-**Got wrong:** its first impersonation demo could not fail, Writer first did everyone's work itself, and one crafted request could freeze the network, including Stop.
-**I changed or rejected:** the first version had fixed maths rules and scripted agents, so I had it rebuilt with AI agents and an AI judge. AI suggested an assistant that answers small things itself. I had it only pass requests on, with my main agent first.
+### Used for
+
+Claude Code planned, wrote and tested the code, and drafted the documents. There are 373 automated tests. The agents and the judge run on Groq, Gemini or NVIDIA.
+
+### What it got wrong
+
+Its first impersonation demo would have said "blocked" even with the signature check switched off. At first, Writer did everyone's work itself. One crafted request could freeze the whole network, including Stop.
+
+### What I changed or rejected
+
+The first version had fixed maths rules and scripted agents. I had it rebuilt so that only the network is fixed code, and the agents and the judge are AI. AI also suggested an assistant that answers small questions itself. Mine only passes requests on.
+
 More in [AI_LOG.md](AI_LOG.md).
