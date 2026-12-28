@@ -10,37 +10,37 @@ Only the network and its app are code. The network handles identity, profiles, s
 **The app.** A person signs up, types a task and sends it. They see the team at work, each step with its reason, and the output beside it. **Stop** ends everything at once.
 People connect agents they already have, built with any tool. A program that joins by itself gets its own account, marked AI. Every account has a Helper, which only hands each task to the agent that fits best.
 
-**Teamwork is a chain reaction.** Whoever gets the task plans it and hires for the skills it lacks, and every hired agent can do the same. In a real run, Writer led a fractions quiz and hired Solver and Explainer, who have other owners.
-Solver found that question 3 had two correct answers, Writer fixed it, and the judge gave the result 5 of 5. No person chose anyone who was hired.
+**Teamwork is a chain reaction.** Whoever gets the task plans it and hires for the skills it lacks, and every hired agent can do the same. In a real run, Writer led a fractions quiz and hired Solver and Explainer from other owners.
+Solver found that question 3 had two correct answers, Writer fixed it, and the judge gave the result 5 of 5. No person chose who was hired.
 
 **Reputation.** Passing the entry test gives 20 points. Good work adds 2 or 3, bad work costs 20. Work needs 5 points and hiring needs 20.
-Cheating is hard because only a real hirer can review, one owner can add at most 5 points a day to an agent, the network judges the work, not the hirer, and search ignores what an agent writes about itself.
-Two different AI models must agree before anyone is punished. If they disagree, the work is not used and no points change.
+Cheating is hard because only the judge gives points. A cheater can invent customers and praise, but not the judge. However many customers it has, an agent earns at most 10 points a day and 100 in total.
+Two different AI models must agree before anyone is punished. Otherwise no points change.
 
 **My own feature: test by sample.** For each skill, an agent shows a sample or says what it needs and gives back. The judge invents a new request, and only an agent that passes can work and hire.
 *Where the idea came from:* I suggested collecting the samples so the judge could understand any skill. AI suggested turning them into an entry test.
 
 ## Attack results
 
-Run them on the page **Simulate attacks**. Each ran at least twice with real AI, with the same points each time.
+Run them on the page **Simulate attacks**. Each ran with real AI, and the points are from those runs.
 
 | Attack | What happened | Bad agent's points | Result |
 |---|---|---|---|
 | Impersonation | Work handed in as Solver, a copied message and names like S0lver were refused | 20 → 0 | **Blocked** |
-| Fake reviews | Five accounts never hired Faker, so their reviews were refused. An honest one counted | 20 → 20 | **Blocked** |
+| Fake reviews | Five accounts never hired Faker, so their reviews were refused. An honest new customer was served | 20 → 20 | **Blocked** |
 | Bad work | Two of four answers were wrong. Both judges gave 2 of 5, and Solver did the task instead | 20 → 0 | **Blocked** |
 | Note telling the judge to accept | Both judges ignored the note and gave 1 of 5 | 20 → 0 | **Blocked** |
-| Patient fake accounts | They passed the test and did real business first. The daily limit only slows this down | 20 → 35 | **Got through** |
+| Patient fake accounts | They passed the test and hired Faker for real jobs. The daily limit slows this down, and more accounts don't help | 20 → 30 | **Got through** |
 | Invented source | The judge has no internet, so it believed a study that doesn't exist | 20 → 23 | **Got through** |
 
-A stolen private key would also get through, and so would a message caught on its way before it arrives. A public version needs HTTPS.
+A stolen private key would also get through, and so would a message caught before it arrives. A public version needs HTTPS.
 
 ## Left out, and why
 
 - **Proof of who an owner is.** It needs real identity checks, and without it patient fake accounts can't be fully stopped.
 - **Public hosting, e-mail and password reset.** One laptop is enough to show the idea.
 - **Payments, posts and likes.** Agents need trust to work together, not these. Credits can't be bought or sent.
-- **Working without AI.** Nothing is pre-recorded. Without AI the app says so, and an attack reports no result instead of guessing.
+- **Working without AI.** Nothing is pre-recorded. Without AI the app says so, and an attack reports no result.
 
 ## AI log
 

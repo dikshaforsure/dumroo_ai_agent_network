@@ -43,7 +43,7 @@ def test_a_whole_task(trio):
     assert helper.points == 22
     boss.ok("finish", id=task, result="[good] all of it", reviews=[{"job": first, "stars": 5, "text": "Great"}, {"job": job, "stars": 4, "text": "Good"}])
     assert boss.wait("ENDED")["status"] == "done"
-    assert (boss.points, worker.points, helper.points) == (20, 25, 23)
+    assert (boss.points, worker.points, helper.points) == (20, 23, 22)
 
 
 def test_plan_comes_first_and_is_kept(trio):
@@ -151,7 +151,7 @@ def test_any_agent_can_hire_help_but_not_in_circles_or_pass_its_job_on(trio):
     worker.ok("do_part", id=job, part=2, work="My text")
     worker.ok("deliver", job=job, work="[good]", reviews=[{"job": child, "stars": 5, "text": "Great"}])
     worker.wait("RESULT")
-    assert (worker.points, helper.points) == (23, 25)
+    assert (worker.points, helper.points) == (23, 23)
 
 
 def test_a_goal_is_handed_over_and_the_work_spreads_from_there(trio):

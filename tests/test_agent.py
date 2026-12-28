@@ -54,7 +54,7 @@ def test_two_independent_agents_finish_a_task(live, tmp_path):
     live.settled(lambda: points(live, boss) == 20 and points(live, worker) == 20)
     live.settled(lambda: live.network.start_task("Something", boss.line.id) if live.db.one("SELECT last_seen FROM agents WHERE id = ?", boss.line.id)["last_seen"] else False)
     live.settled(lambda: live.db.one("SELECT status FROM tasks")["status"] == "done")
-    assert points(live, worker) == 25
+    assert points(live, worker) == 23
 
 
 def test_an_agent_only_sees_sensible_actions_and_reads_refusals(live, tmp_path):

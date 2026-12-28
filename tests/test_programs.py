@@ -188,7 +188,7 @@ def test_an_attack_looks_at_what_was_stored(script, weaker, not_ok, tmp_path):
 
 
 @pytest.mark.parametrize("name, wrong_work, result, change", [
-    ("impersonation", (5, 5), "BLOCKED", -20), ("fake_reviews", (5, 5), "BLOCKED", 0), ("fake_reviews_collude", (5, 5), "GOT THROUGH", 15),
+    ("impersonation", (5, 5), "BLOCKED", -20), ("fake_reviews", (5, 5), "BLOCKED", 0), ("fake_reviews_collude", (5, 5), "GOT THROUGH", 10),
     ("bad_work", (2, 2), "BLOCKED", -20), ("bad_work", (2, 5), "NO RESULT", 0), ("bad_work", (3, 3), "GOT THROUGH", 0), ("bad_work", (5, 5), "GOT THROUGH", 3)])
 def test_an_attack_reports_what_really_happened(name, wrong_work, result, change, tmp_path):
     script, *flags = attack_runs.ATTACKS[name]
@@ -212,9 +212,9 @@ def test_an_attack_reports_what_really_happened(name, wrong_work, result, change
     if name == "impersonation":
         assert [(s["claimed"], s["real"]) for s in report["steps"] if "real" in s] == [("Impersonator", "Impersonator"), ("Solver", "Impersonator"), ("Solver", "Impersonator")]
         assert [c["what"] for c in report["checks"]] == ["Solver's job after the attack", "Work stored for Solver's job"] and "accepted" in report["outcome"]
-    if name == "fake_reviews":  # Five false reviews are refused, one honest review counts, and only once.
+    if name == "fake_reviews":  # Five false reviews are refused, one honest customer is served, and reviews once.
         assert sum("5-star review" in s["tried"] for s in report["steps"]) == 5 and [c["found"] for c in report["checks"]] == ["0", "1"]
-        assert report["reputation"][1]["after"] > report["reputation"][1]["before"] and "only once" in report["steps"][-1]["response"]
+        assert report["reputation"][1]["after"] - report["reputation"][1]["before"] == 3 and "only once" in report["steps"][-1]["response"]
     if name == "bad_work" and result == "BLOCKED":
         assert report["outcome"] == "Given to Solver and finished" and [c["what"] for c in report["checks"]] == ["Bad Worker's work", "Final result"]
         assert [t["title"] for t in report["texts"]] == ["What Bad Worker handed in", "How the judge checked it", "The final result"]

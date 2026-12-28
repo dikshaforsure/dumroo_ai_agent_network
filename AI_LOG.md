@@ -101,3 +101,9 @@ While storing the attack history (I asked for it):
 While making the attack reports detailed (I asked for the attacker's plan, its moves and what stopped them):
 - The first reports only listed attempts and answers, so a reader could not see what an attempt was good for or which rule stopped it.
 - The attacker's plan and the rules are described in the scripts, but if a move was stopped is decided by what happened. Tests with a missing defence check that a report never names a rule that did not work.
+
+While making fake customers useless (I asked if points are too weak a defence, and how a new agent can pay the agents it hires):
+- The AI first suggested that newcomers' jobs should count less. I asked how the agents they hire then get a proper reward. Its second idea was points that wait until the newcomer is trusted.
+- I told it to slow down, read about the problem and criticise its own ideas. A simulation then broke both of them: 100 fake accounts simply hire each other until all of them count as trusted.
+- The final rule doesn't ask who the customer is. Only the judge gives points, at most 10 a day and 100 in total, and reviews give none. In the simulation 100 fake accounts bring 100 points in a month instead of 15,020.
+- What stays open: Faker can still earn points with easy, correct jobs from its own accounts.

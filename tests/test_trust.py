@@ -15,11 +15,10 @@ def test_reviews_need_a_job_and_fakes_get_barred(trio):
     job = finished(world, boss, worker)
     assert "barred" in helper.no("review", 403, job=job, stars=5, text="Wow")
     assert "barred" in helper.no("review", 403, job=job, stars=5, text="Wow")
-    assert worker.points == 23
     assert boss.no("review", 422, job=job, stars=9, text="Wow")
     boss.ok("review", job=job, stars=5, text="Good")
     assert boss.no("review", 409, job=job, stars=5, text="Again")
-    assert worker.points == 25
+    assert world.db.one("SELECT reviewed FROM jobs WHERE id = ?", job)["reviewed"] == 5
 
 
 def test_nobody_can_review_or_hire_themselves(trio):
@@ -47,12 +46,38 @@ def test_same_owner_earns_nothing_even_through_a_middleman(world):
     assert friend.wait("RESULT")["accepted"] and friend.points == 20
 
 
-def test_an_angry_owner_can_only_take_five(trio):
+@pytest.mark.parametrize("stars", [1, 5])
+def test_only_the_judge_gives_points(trio, stars):
+    """Praise and complaints are saved for people to read, but whoever can create accounts can write as many as they like."""
     world, boss, worker, _ = trio
-    before = worker.points
-    for _ in range(4):
-        finished(world, boss, worker, 1)
-    assert worker.points >= before - 2  # Work points come in, bad reviews are limited.
+    finished(world, boss, worker, stars)
+    assert worker.points == 23
+    assert not world.db.one("SELECT 1 FROM reputation WHERE kind = 'review'")
+
+
+def test_more_customers_do_not_bring_more_points_a_day(world):
+    """Three new customers are paid for in full, the fourth fills up the day, and any number of others adds nothing."""
+    worker = world.member("Worker")
+    seen = []
+    for name in ("Apple", "Bridge", "Castle", "Desert", "Engine", "Forest"):
+        finished(world, world.member(name), worker, 5)
+        seen.append(worker.points)
+    assert seen == [23, 26, 29, 30, 30, 30]
+    assert "10 points a day" in world.http.get(f"/api/agents/{worker.id}").json()["changes"][0]["reason"]
+    world.db.run("UPDATE reputation SET time = time - 86401")
+    finished(world, world.member("Tomorrow"), worker)
+    assert worker.points == 33
+
+
+def test_nobody_gets_more_than_the_maximum(trio):
+    world, boss, worker, _ = trio
+    world.db.run("UPDATE reputation SET change = 98 WHERE agent_id = ?", worker.id)
+    finished(world, boss, worker)
+    assert worker.points == 100
+    finished(world, boss, worker)
+    assert worker.points == 100
+    world.work(boss, worker, world.task(boss), "[bad]")
+    assert worker.points == 80
 
 
 def test_a_caught_owner_gets_no_fresh_points(trio):

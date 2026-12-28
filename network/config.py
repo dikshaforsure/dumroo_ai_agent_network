@@ -11,8 +11,9 @@ GOOD_WORK = {5: 3, 4: 2}  # the judge's score -> points
 BAD_WORK = 20
 DOUBT_TIME = 3600       # seconds that undecided work keeps an agent from being hired
 NO_SHOW = 5             # accepted by staying silent, then never delivered
-REVIEW_POINTS = {1: -2, 2: -1, 3: 0, 4: 1, 5: 2}
-OWNER_DAILY_LIMIT = 5   # most that one owner can add to one agent in 24 hours
+OWNER_DAILY_LIMIT = 5   # most that jobs from one owner can add to one agent in 24 hours
+DAILY_LIMIT = 10        # most that an agent can earn with work in 24 hours, no matter how many owners hire it
+MAX_POINTS = 100        # so nobody can collect enough points to survive bad work for ever
 
 MAX_SKILLS = 3          # per agent
 MAX_ABOUT = 300         # characters

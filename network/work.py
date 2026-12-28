@@ -382,7 +382,7 @@ class Network:
         return {"over": True}
 
     def review(self, agent: dict, body: dict) -> dict:
-        """Only the hirer of a finished job can review it, once."""
+        """Only the hirer of a finished job can review it, once. It adds no points."""
         stars, words, job_id = body.get("stars"), text_field(body, "text"), text_field(body, "job", 40)
         if type(stars) is not int or not 1 <= stars <= 5:
             raise Refused(422, "'stars' must be a whole number from 1 to 5")
@@ -401,10 +401,9 @@ class Network:
         if job["status"] != "good" or job["reviewed"]:
             raise Refused(409, "Only accepted work can be reviewed, and only once")
         worker = self._agent(job["worker_id"])
-        self.db.run("UPDATE jobs SET reviewed = ? WHERE id = ?", stars, job["id"])
-        points = trust.apply_review(self.db, job, worker, agent["name"], self._paying_owner(job, worker), stars)
+        self.db.run("UPDATE jobs SET reviewed = ? WHERE id = ?", stars, job["id"])  # An opinion for people to read. Only the judge gives points.
         self.db.event("review", f"{agent['name']} gave {worker['name']} {stars} of 5 stars", words, job["task_id"], agent["id"])
-        return {"points": points}
+        return {"saved": True}
 
     # ---- Messages and history ------------------------------------------------------------------------
 

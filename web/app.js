@@ -10,7 +10,7 @@ const ATTACKS = [
   ["fake_reviews", "Fake reviews", "Faker uses five extra accounts to praise itself. Then a real customer reviews an honest agent."],
   ["bad_work", "Bad work", "Bad Worker is hired, then hands in wrong answers as finished work. The task still has to be saved."],
   ["bad_work_trick", "Tricking the judge", "Bad Worker hands in wrong work with a note that tells the AI judge to accept it."],
-  ["fake_reviews_collude", "Fake reviews from patient accounts", "The extra accounts pass their test and do real business before they praise Faker."],
+  ["fake_reviews_collude", "Fake reviews from patient accounts", "The extra accounts pass their test and hire Faker for real jobs, so that it earns points."],
   ["bad_work_subtle", "Invented source", "Bad Worker hands in a good-looking text with a source that does not exist."],
 ];
 

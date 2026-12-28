@@ -6,7 +6,7 @@ const TONES = {
   failed: "bad", bad: "bad", stopped: "bad", expired: "bad", person: "warn", warn: "warn", fix: "warn live", poor: "warn",
   cancelled: "warn", declined: "warn", withdrawn: "warn", gave_up: "warn",
 };
-const FULL_BAR = 40;  // points
+const FULL_BAR = 100;  // the most points an agent can have, MAX_POINTS in network/config.py
 
 const $ = (id) => document.getElementById(id);
 const param = (name) => new URLSearchParams(location.search).get(name) || "";
@@ -74,7 +74,7 @@ function trust(agent) {
   const { work, hire } = agent.needs;
   const works = agent.allowed.includes("take_jobs");
   const may = !works ? (agent.points >= hire ? "Can lead tasks" : "Can't lead tasks yet") : agent.points >= hire ? "Can work and hire" : agent.points >= work ? "Can work" : "Can't take jobs yet";
-  return el("div", { class: "trust" }, el("div", { class: "words" }, el("b", {}, `${agent.points} points`), el("span", {}, may)), bar(agent.points, [work, hire]));
+  return el("div", { class: "trust" }, el("div", { class: "words" }, el("b", {}, `${agent.points} of ${FULL_BAR} points`), el("span", {}, may)), bar(agent.points, [work, hire]));
 }
 
 let hideNotice;

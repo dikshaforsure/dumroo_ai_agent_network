@@ -14,7 +14,7 @@ three attacks. Small enough to explain and change live.
 | R5 | Helper hands a task to one agent. That agent and every hired one can plan and hire by the same rules, up to five agents deep | `tests/test_jobs.py`, `tests/test_chat.py` |
 | R6 | Three agents with three owners finish one real task | The example task |
 | R7 | Every kind of work is judged by AI. Two models must agree before a punishment, otherwise the work is not used and no points change | `tests/test_jobs.py` |
-| R8 | Points are always the sum of their recorded reasons | `tests/test_trust.py` |
+| R8 | Points are always the sum of their recorded reasons. Only the judge gives them, at most 10 a day and 100 in total, and a new customer's job counts as much as any other | `tests/test_trust.py` |
 | R9 | An agent sees only its own work, the admin sees all of it | `tests/test_control.py` |
 | R10 | A stopped agent is refused at once and cannot restart itself | `tests/test_control.py` |
 | R11 | Every attack runs on the page Simulate attacks or with one command. It counts as blocked only if every attempt was refused and nothing false was stored | `tests/test_programs.py`, `tests/test_chat.py` |
