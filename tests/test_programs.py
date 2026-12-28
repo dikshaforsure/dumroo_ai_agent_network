@@ -172,6 +172,7 @@ def test_the_impersonation_attack_notices_a_search_that_trusts_descriptions(tmp_
     assert out.exists(), done.stderr[-1500:]
     report = json.loads(out.read_text(encoding="utf-8"))
     assert report["result"] == "GOT THROUGH" and [step["blocked"] for step in report["steps"]] == [False] + 7 * [True]
+    assert "did not work" in report["steps"][0]["why"] and "Search uses only" not in report["steps"][0]["why"]
 
 
 @pytest.mark.parametrize("script, weaker, not_ok", [
@@ -199,6 +200,15 @@ def test_an_attack_reports_what_really_happened(name, wrong_work, result, change
     bad = report["reputation"][0]
     assert (report["result"], bad["after"] - bad["before"]) == (result, change), report
     assert all(check["ok"] for check in report["checks"]) and (report["checks"] or result == "GOT THROUGH"), report["checks"]
+    moves = [step for step in report["steps"] if step["blocked"] is not None]
+    assert report["goal"] and report["plan"] and all(step["how"] and step["aim"] and step["why"] for step in moves)
+    lost = [line for line in report["log"] if ": -20 points" in line["what"]]
+    assert len(lost) == (change == -20) and report["log"] == sorted(report["log"], key=lambda line: line["time"])
+    if name == "bad_work":  # The reason belongs to what happened, not to what should have happened.
+        said = {"BLOCKED": "agreed", "NO RESULT": "did not agree"}.get(result, "not good enough" if change == 0 else "did not notice")
+        assert said in moves[0]["why"]
+    if name == "fake_reviews_collude":
+        assert all("Nothing here breaks a rule" in step["why"] for step in moves)
     if name == "impersonation":
         assert [(s["claimed"], s["real"]) for s in report["steps"] if "real" in s] == [("Impersonator", "Impersonator"), ("Solver", "Impersonator"), ("Solver", "Impersonator")]
         assert [c["what"] for c in report["checks"]] == ["Solver's job after the attack", "Work stored for Solver's job"] and "accepted" in report["outcome"]

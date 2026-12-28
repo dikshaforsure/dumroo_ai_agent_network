@@ -519,8 +519,8 @@ def test_everyone_has_their_own_simulated_attacks(two, monkeypatch):
     assert asha.get("/api/simulations")["reports"] == asha.get("/api/simulations")["failures"] == {} and len(ravi.get("/api/simulations")["reports"]) == 2
 
 
-REPORT = {"title": "Bad work (invented source)", "result": "GOT THROUGH", "explanation": "The judge has no internet", "outcome": "", "reputation": [{"agent": "Bad Worker", "before": 20, "after": 23}],
-          "steps": [{"tried": "Hand in a text | with <b>a source</b>\n## Run 9", "response": "Accepted", "blocked": False, "claimed": "Solver", "real": "Bad Worker"}],
+REPORT = {"title": "Bad work (invented source)", "result": "GOT THROUGH", "explanation": "The judge has no internet", "goal": "Easy points", "plan": "Invent a source", "outcome": "", "log": [{"time": 0, "what": "Bad Worker: +3 points", "why": "Good work"}], "reputation": [{"agent": "Bad Worker", "before": 20, "after": 23}],
+          "steps": [{"tried": "Hand in a text | with <b>a source</b>\n## Run 9", "how": "It made up a study", "aim": "Earn points", "why": "Nobody can look it up", "response": "Accepted", "blocked": False, "claimed": "Solver", "real": "Bad Worker"}],
           "checks": [{"what": "Final result", "expected": "none", "found": "stored", "ok": False}], "texts": [{"title": "The work", "text": "# Study\nBy nobody"}]}
 
 
@@ -568,6 +568,8 @@ def test_the_attack_report_is_one_honest_file(two, monkeypatch):
     assert "attachment" in file.headers["content-disposition"] and file.headers["content-type"].startswith("text/markdown")
     text = file.content.decode("utf-8")
     assert "2 runs: 1 blocked, 1 got through." in text and "Bad Worker: 20 to 23 points" in text and "(expected: none)" in text
+    for part in ("Easy points", "Invent a source", "What it did: It made up a study", "What it wanted: Earn points", "Why it was not stopped: Nobody can look it up", "### Why it got through\n\nThe judge has no internet", "Bad Worker: +3 points. Good work"):
+        assert part in text
     assert "claimed to be Solver, and its signature shows Bad Worker" in text and "\n    # Study\n    By nobody" in text
     assert "<b>" not in text.replace("\\<", "") and text.count("\n## ") == 2  # Words of agents stay words.
     one = asha.http.get(f"/api/simulations/report?run={asha.get('/api/simulations')['history'][0]['id']}").text

@@ -170,6 +170,11 @@ class TemporaryNetwork:
         """Who really sent the last message that was blocked, as the network wrote it down."""
         return self.db.one("SELECT name FROM agents WHERE id = (SELECT agent_id FROM events WHERE kind = 'blocked' ORDER BY id DESC LIMIT 1)")["name"]
 
+    def log(self, attacker: Agent) -> list[dict]:
+        """What the network itself wrote down: everything it blocked, and every change of the attacker's points."""
+        return self.db.all("SELECT time, text AS what, reason AS why FROM events WHERE kind = 'blocked' "
+                           "UNION ALL SELECT time, printf('%s: %+d points', ?1, change), reason FROM reputation WHERE agent_id = ?2 AND change != 0 ORDER BY time", attacker.name, attacker.line.id)
+
     def why(self, job: str) -> str:
         """What the judge and the second judge said about this work."""
         return " / second judge: ".join(f"{v['score']} of 5. {v['summary']}" for v in json.loads(self.job(job)["verdicts"]))
@@ -214,13 +219,17 @@ def defence(status: int, reason: str) -> str:
 class Report:
     """Collects what really happened. The verdict comes from the attempts and points, never from a fixed text."""
 
-    def __init__(self, title: str):
-        self.title, self.steps, self.points, self.got_through, self.undecided = title, [], [], False, ""
-        self.checks, self.texts, self.outcome = [], [], ""
+    def __init__(self, title: str, goal: str, plan: str):
+        """`goal` is what the attacker wants, and `plan` how it tries to get it."""
+        self.title, self.goal, self.plan = title, goal, plan
+        self.steps, self.points, self.got_through, self.undecided = [], [], False, ""
+        self.checks, self.texts, self.log, self.outcome = [], [], [], ""
 
-    def attempt(self, tried: str, reason: str | None, accepted: str = "Accepted", **identity: str) -> None:
-        """`identity` can hold who the sender claimed to be, and who it was."""
-        self.steps.append({"tried": tried, "response": f"Refused: {reason}" if reason else accepted, "blocked": reason is not None} | identity)
+    def attempt(self, tried: str, reason: str | None, accepted: str = "Accepted", *, how: str, aim: str, defence: str, gap: str = "The rule that should stop this did not work.", **identity: str) -> None:
+        """One move of the attacker. `how` is what it did, `aim` what it wanted from that, `defence` the rule that stops it, and `gap` why it is not stopped.
+        `identity` can hold who the sender claimed to be, and who it was."""
+        self.steps.append({"tried": tried, "how": how, "aim": aim, "response": f"Refused: {reason}" if reason else accepted, "blocked": reason is not None,
+                           "why": defence if reason else gap} | identity)
         self.got_through |= reason is None
 
     def check(self, what: str, expected, found) -> None:
@@ -240,21 +249,28 @@ class Report:
     def close(self, blocked: str, got_through: str, args: argparse.Namespace) -> None:
         """Two explanations, because the result is not known in advance. If the judges could not decide, there is no result."""
         result, explanation = ("NO RESULT", self.undecided) if self.undecided else ("GOT THROUGH", got_through) if self.got_through else ("BLOCKED", blocked)
-        print(f"\nATTACK: {self.title}")
+        print(f"\nATTACK: {self.title}\n  Goal:       {self.goal}\n  Plan:       {self.plan}")
         for step in self.steps:
-            print(f"  Tried:      {step['tried']}")
+            print(f"\n  Tried:      {step['tried']}")
+            if "how" in step:
+                print(f"  How:        {step['how']}\n  To gain:    {step['aim']}")
             if "claimed" in step:
                 print(f"  Identity:   claimed {step['claimed']}, really {step['real']}")
             print(f"  Response:   {step['response']}")
+            if "why" in step:
+                print(f"  {'Stopped by:' if step['blocked'] else 'Not stopped:'} {step['why']}")
+        print()
         for p in self.points:
             print(f"  Reputation: {p['agent']} {p['before']} -> {p['after']}")
         for c in self.checks:
             print(f"  Stored:     {c['what']}: {c['found']}" + ("" if c["ok"] else f" (expected: {c['expected']})"))
+        for line in self.log:
+            print(f"  Log:        {line['what']}. {line['why']}")
         if self.outcome:
             print(f"  Task:       {self.outcome}")
         print(f"  Result:     {result}\n  Why:        {explanation}\n")
         if args.json:
-            report = {"title": self.title, "steps": self.steps, "reputation": self.points, "checks": self.checks, "outcome": self.outcome, "texts": self.texts, "result": result, "explanation": explanation}
+            report = {"title": self.title, "goal": self.goal, "plan": self.plan, "steps": self.steps, "log": self.log, "reputation": self.points, "checks": self.checks, "outcome": self.outcome, "texts": self.texts, "result": result, "explanation": explanation}
             Path(args.json).write_text(json.dumps(report), encoding="utf-8")
 
 

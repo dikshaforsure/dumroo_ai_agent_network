@@ -97,3 +97,7 @@ While moving the agents to Render (I asked for it, with their code apart from th
 While storing the attack history (I asked for it):
 - Until then the reports were only in memory, and the AI's own restart of the app deleted them. Now every run is written to the database when it starts and when it ends. A run that was cut off is listed as "no result".
 - The full test run found that the list of online agents was read as if it were an agent's profile. The AI had run only the tests of the parts it changed.
+
+While making the attack reports detailed (I asked for the attacker's plan, its moves and what stopped them):
+- The first reports only listed attempts and answers, so a reader could not see what an attempt was good for or which rule stopped it.
+- The attacker's plan and the rules are described in the scripts, but if a move was stopped is decided by what happened. Tests with a missing defence check that a report never names a rule that did not work.

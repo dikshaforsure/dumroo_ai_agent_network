@@ -9,6 +9,7 @@ from network.db import Database
 
 AT_ONCE = 6  # attacks that may run at the same time, of all people together
 RESULTS = {"BLOCKED": "Blocked", "GOT THROUGH": "Got through"}
+WHY = {"BLOCKED": "How the network saved itself", "GOT THROUGH": "Why it got through"}
 
 
 class Simulations:
@@ -58,16 +59,27 @@ def as_file(runs: list[dict]) -> str:
 
 
 def details(at: int, run: dict) -> list[str]:
-    head = ["", f"## Run {at}: {title(run)}", "", f"{when(run)}. **Result: {result_of(run)}.** {plain(run['report'].get('explanation', '') if run['report'] else run['failure'])}"]
+    head = ["", f"## Run {at}: {title(run)}", "", f"{when(run)}. **Result: {result_of(run)}.** {plain(run['failure'])}".strip()]
     if not run["report"]:
         return head
-    report = {"steps": [], "checks": [], "texts": [], "outcome": ""} | run["report"]
-    tried = [f"{at}. **{plain(step['tried'])}**{identity(step)} {plain(step['response'])}" for at, step in enumerate(report["steps"], 1)]
+    report = {"goal": "", "plan": "", "steps": [], "checks": [], "log": [], "texts": [], "outcome": ""} | run["report"]
+    moves = [line for at, step in enumerate(report["steps"], 1) for line in move(at, step)]
     stored = [f"- {plain(check['what'])}: {plain(check['found'])}" + ("" if check["ok"] else f" (expected: {plain(check['expected'])})") for check in report["checks"]]
     stored += [f"- The task: {plain(report['outcome'])}"] if report["outcome"] else []
-    parts = [("What the bad agent tried, and how the network responded", tried), ("What happened to the reputation", [f"- {line}" for line in points(run)]), ("What the network had stored afterwards", stored)]
+    log = [f"- {time.strftime('%H:%M:%S', time.localtime(line['time']))} {plain(line['what'])}. {plain(line['why'])}" for line in report["log"]]
+    parts = [("What the attacker wanted", [plain(report["goal"])] if report["goal"] else []), ("How it planned the attack", [plain(report["plan"])] if report["plan"] else []),
+             ("The attack, move by move", moves), (WHY.get(report["result"], "Why there is no result"), [plain(report.get("explanation", ""))]),
+             ("What happened to the reputation", [f"- {line}" for line in points(run)]),
+             ("What the network had stored afterwards", stored), ("What the network wrote down itself", log)]
     texts = [line for text in report["texts"] for line in ["", f"### {plain(text['title'])}", "", *(f"    {line}" for line in text["text"].splitlines())]]
     return head + [line for name, lines in parts if lines for line in ["", f"### {name}", "", *lines]] + texts
+
+
+def move(at: int, step: dict) -> list[str]:
+    """One move of the attacker: what it did and why, and what the network did about it."""
+    stopped = "What stopped it" if step["blocked"] else "Why it was not stopped"
+    rows = [("What it did", step.get("how")), ("What it wanted", step.get("aim")), ("Who sent it", identity(step)), ("The network's answer", step["response"]), (stopped, step.get("why"))]
+    return [f"{at}. **{plain(step['tried'])}**", *(f"    - {name}: {plain(text)}" for name, text in rows if text)]
 
 
 def title(run: dict) -> str:
@@ -84,7 +96,7 @@ def points(run: dict) -> list[str]:
 
 
 def identity(step: dict) -> str:
-    return f" It claimed to be {plain(step['claimed'])}, and its signature shows {plain(step['real'])}." if "real" in step else ""
+    return f"It claimed to be {step['claimed']}, and its signature shows {step['real']}." if "real" in step else ""
 
 
 def when(run: dict) -> str:

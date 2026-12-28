@@ -265,7 +265,7 @@ const pages = {
         const button = el("button", { class: "button", "data-key": id, "aria-label": `Run ${title}`, "aria-busy": String(busy) }, icon("play"), busy ? "Running" : report ? "Run again" : "Run attack");
         button.disabled = busy;
         button.addEventListener("click", () => attack([id]));
-        return el("section", { class: "panel attack" }, el("div", { class: "head" }, el("div", {}, el("h2", {}, title), muted(about)), button), report ? reportOf(report) : null,
+        return el("section", { class: "panel attack" }, el("div", { class: "head" }, el("div", {}, el("h2", {}, title), muted(about)), button), report ? reportOf(report, $("history") && `/attacks/report?id=${history.find((run) => run.attack === id).id}`) : null,
           failures[id] ? el("div", { class: "report" }, badge("warn", "No result"), el("p", {}, failures[id].replace("NO RESULT: this", "This"))) : null);
       });
       $("attacks").replaceChildren(...($("harder") ? cards.slice(0, MAIN_ATTACKS) : cards));
@@ -296,22 +296,39 @@ const resultWords = (result) => ({ BLOCKED: ["good", "Blocked"], "GOT THROUGH": 
 const runItem = (run) => el("li", {}, el("div", { class: "head" }, el("a", { href: `/attacks/report?id=${run.id}`, "data-key": `run-${run.id}` }, attackTitle(run.attack)), badge(...resultWords(run.result))),
   meta(clock(run.started), ...run.reputation.map((r) => `${r.agent}: ${r.before === r.after ? `stayed at ${r.after}` : `${r.before} to ${r.after}`} points`)));
 
-function reportOf(report) {
-  const [tone, result] = resultWords(report.result);
-  const tries = report.steps.map((s) => {
-    const [className, picture, word] = s.blocked === null ? ["", "info", ""] : s.blocked ? ["held", "check", "Blocked. "] : ["passed", "cross", "Not blocked. "];
-    return el("li", { class: className }, icon(picture), el("div", {}, el("span", { class: "hidden" }, word), el("strong", {}, s.tried),
-      s.real ? el("p", { class: "ids" }, "Claimed to be ", el("b", {}, s.claimed), ". Its signature shows ", el("b", {}, s.real), ".") : null, muted(s.response)));
-  });
+const pointsOf = (report) => el("div", { class: "points" }, ...report.reputation.map((r) => el("div", { class: "trust" }, el("div", { class: "words" }, el("b", {}, r.agent),
+  el("span", {}, r.before === r.after ? `Stayed at ${r.after} points` : `From ${r.before} to ${r.after} points`)), bar(r.after, [], r.before))));
+
+function evidenceOf(report) {
   const refused = report.steps.filter((s) => s.blocked).length;
   const evidence = [["Attempts", `${report.steps.filter((s) => s.blocked !== null).length} tried, ${refused} refused`, null],
     ...report.checks.map((c) => [c.what, c.ok ? c.found : `${c.found}. Expected: ${c.expected}`, c.ok]), ...(report.outcome ? [["The task", report.outcome, null]] : [])];
-  return el("div", { class: "report" }, badge(tone, result), el("p", {}, report.explanation),
-    el("div", { class: "points" }, ...report.reputation.map((r) => el("div", { class: "trust" }, el("div", { class: "words" }, el("b", {}, r.agent), el("span", {}, r.before === r.after ? `Stayed at ${r.after} points` : `From ${r.before} to ${r.after} points`)), bar(r.after, [], r.before)))),
-    el("h3", {}, "Evidence"),
-    el("table", { class: "evidence" }, el("tbody", {}, ...evidence.map(([what, found, ok]) => el("tr", {}, el("th", { scope: "row" }, what),
-      el("td", {}, ok === null ? null : el("span", { class: ok ? "yes" : "no" }, icon(ok ? "check" : "cross"), el("span", { class: "hidden" }, ok ? "As expected: " : "Not as expected: ")), found))))),
-    el("h3", {}, "What was tried"), el("ol", { class: "tries" }, ...tries), ...report.texts.map((t) => longText(t.title, t.text)));
+  return el("table", { class: "evidence" }, el("tbody", {}, ...evidence.map(([what, found, ok]) => el("tr", {}, el("th", { scope: "row" }, what),
+    el("td", {}, ok === null ? null : el("span", { class: ok ? "yes" : "no" }, icon(ok ? "check" : "cross"), el("span", { class: "hidden" }, ok ? "As expected: " : "Not as expected: ")), found)))));
+}
+
+/** One move of the attacker: what it did and why, and what the network did about it. */
+function moveItem(step) {
+  const [className, picture, word] = step.blocked === null ? ["", "info", ""] : step.blocked ? ["held", "check", "Blocked. "] : ["passed", "cross", "Not blocked. "];
+  const sender = step.real ? el("span", {}, "Claimed to be ", el("b", {}, step.claimed), ". Its signature shows ", el("b", {}, step.real), ".") : null;
+  const rows = [["What it did", step.how], ["What it wanted", step.aim], ["Who sent it", sender], [step.how ? "The network's answer" : "What happened", step.response],
+    [step.blocked ? "What stopped it" : "Why it was not stopped", step.why]].filter(([, text]) => text);
+  return el("li", { class: className }, icon(picture), el("div", {}, el("span", { class: "hidden" }, word), el("strong", {}, step.tried), el("dl", { class: "move" }, ...facts(rows))));
+}
+
+/** The short form is for the page with all attacks. It leads to the whole report. */
+function reportOf(report, link = "") {
+  const result = badge(...resultWords(report.result));
+  if (link) return el("div", { class: "report" }, result, el("p", {}, report.explanation), pointsOf(report), evidenceOf(report), el("a", { class: "button small", href: link, "data-key": link }, "Read the full report"));
+  const part = (name, ...content) => [el("h2", {}, name), ...content];
+  return el("div", { class: "report" }, result,
+    ...(report.goal ? [...part("What the attacker wanted", el("p", {}, report.goal)), ...part("How it planned the attack", el("p", {}, report.plan))] : []),
+    ...part("The attack, move by move", el("ol", { class: "tries" }, ...report.steps.map(moveItem))),
+    ...part({ BLOCKED: "How the network saved itself", "GOT THROUGH": "Why it got through" }[report.result] || "Why there is no result", el("p", {}, report.explanation)),
+    ...part("What happened to the reputation", pointsOf(report)),
+    ...part("What the network had stored afterwards", evidenceOf(report)),
+    ...(report.log?.length ? part("What the network wrote down itself", el("ul", { class: "list" }, ...report.log.map((line) => el("li", {}, el("strong", {}, line.what), muted(line.why), meta(clock(line.time)))))) : []),
+    ...report.texts.map((t) => longText(t.title, t.text)));
 }
 
 // ---- Keeping the page up to date ----

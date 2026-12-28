@@ -133,8 +133,8 @@ which is not part of the repository. `run.py --fresh` deletes that folder. Runs 
 
 **In a terminal:** the commands below run the same scripts. `run.py` does not need to be running.
 
-Each run starts its own temporary network with new agents and points. The report shows what was tried, how the network responded, what happened to the bad agent's reputation,
-and what the network has stored afterwards. An attack only counts as blocked if every attempt was refused **and** nothing false was saved.
+Each run starts its own temporary network with new agents and points. The report tells the whole story: what the attacker wanted, how it planned the attack, and every move with what it did,
+what it hoped to gain, what the network answered and which rule stopped it, or why nothing did. Then it shows what happened to the reputation, what the network has stored afterwards, and its own log. An attack only counts as blocked if every attempt was refused **and** nothing false was saved.
 
 - **Impersonation:** the attacker hands in work for Solver's open job, once as itself and once as Solver. The report shows whom it claimed to be and whose signature it was. Solver's job, work and points stay as they were.
 - **Fake reviews:** five accounts that never hired Faker praise it. In the same run an honest review counts, once.
