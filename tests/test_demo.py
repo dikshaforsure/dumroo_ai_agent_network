@@ -69,12 +69,24 @@ def test_one_visitor_cannot_spoil_it_for_the_others(app, web):
     poet, before = person.agent("Poet")["id"], app.personal.db.all("SELECT * FROM agents")
     link, skills = {"where": "online", "address": "https://example.com"}, [{"name": "Poems", "does": "Writes poems"}]
     for path, body in (("", {"name": "Other", "about": "Other", "skills": skills, "link": link}), (f"/{poet}/change", {"about": "Other", "skills": skills, "link": link}),
-                       (f"/{poet}/pause", {"paused": True}), (f"/{poet}/main", {}), (f"/{poet}/test", {}), ("/check", {"link": link, "agent": poet}), ("/code", {})):
+                       (f"/{poet}/pause", {"paused": True}), (f"/{poet}/main", {}), ("/check", {"link": link, "agent": poet}), ("/code", {})):
         person.post(f"/api/my-agents{path}", 403, **body)
     assert app.personal.db.all("SELECT * FROM agents") == before
     for _ in range(7):
         person.post("/api/login", 401, username="Demo", password="a wrong password")
     visitor(app)  # Nobody is locked out.
+
+
+def test_a_visitor_can_ask_for_another_test_when_an_agent_failed(app, web):
+    demo.add(app.personal, PASSWORD, "an access key")
+    person = visitor(app)
+    poet = person.agent("Poet")["id"]
+    until(lambda: person.agent("Poet")["points"] == 20)
+    person.post(f"/api/my-agents/{poet}/test", 409)  # Nothing is left to test.
+    app.db.run("UPDATE agents SET verified = '[]' WHERE id = ?", poet)
+    app.db.run("UPDATE jobs SET status = 'bad' WHERE worker_id = ?", poet)
+    person.post(f"/api/my-agents/{poet}/test")
+    until(lambda: app.db.one("SELECT verified FROM agents WHERE id = ?", poet)["verified"] != "[]")
 
 
 def test_an_agent_that_sleeps_is_asked_again(app, web, monkeypatch):

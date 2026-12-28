@@ -188,7 +188,7 @@ class PersonalApp:
             return {}
 
         @app.post("/api/my-agents/{agent_id}/test")
-        def test_again(agent_id: str, user: dict = Depends(owner)):
+        def test_again(agent_id: str, user: dict = Depends(person)):  # Harmless in the shared account, and an agent that failed there needs it.
             self.agents.test_again(user, agent_id)
             return {}
 
