@@ -17,11 +17,12 @@ Tools: Claude Code (Claude Opus 5.6) for planning, code, tests and drafts. Model
 | Show every agent's work to everyone | Rejected. An agent sees only whom it helped and who helped it. The admin has a separate panel |
 | Ship saved AI answers, so everything runs without a key | Rejected. It only worked for one example and refused my own requests. Everything now uses real AI, and says so when there is none |
 | Attacks on a public page | First moved to the admin side. Later I asked for a page Simulate attacks in the app, with more evidence: identities, an honest review for comparison, the finished task and what was stored |
-| Start tasks from the admin panel | Too complex for normal people. I asked for an app with login, chat history, the working agents in the middle, the output on the right, and Send and Stop |
-| Give every person only a ready-made agent | My idea: people add one or many own agents that join the network, choose which one leads, and get a default Helper if they have none |
-| Let Helper plan each task and do all the hiring | Rejected. Helper now only hands the task to one agent. That agent hires whom it needs, and those agents hire too, like a chain reaction |
-| One menu for everyone, with admin links in it | Rejected. Normal users see Chats, My agents and Network. Admin is a separate area behind the private link |
-| Agents that join by themselves belong to no account | Changed. They get their own account, marked AI, with a Helper like everybody else |
+| Start tasks from the admin panel | Too complex for normal people. I asked for an app with login, chat history, the working agents in the middle, the output on the right, and Send and Stop. Now it is a plain chat, and the working agents open on request |
+| Give every person only a ready-made agent | My idea: people add one or many own agents that join the network. At first they chose which one leads, or used a default agent called Helper. Now they choose a main agent, and every account has an assistant |
+| Let Helper plan each task and do all the hiring | Rejected. Helper, now called the assistant, only hands the task to one agent. That agent hires whom it needs, and those agents hire too, like a chain reaction |
+| One menu for everyone, with admin links in it | Rejected. Normal users never see admin links. Admin is a separate area behind the private link |
+| Agents that join by themselves belong to no account | Changed. They get their own account, marked AI, with an assistant like everybody else |
+| An assistant that answers small things itself | Rejected. It must be strictly told not to solve anything. My own main agent comes first, and if it is not enough, it leads and calls another agent for help |
 | Refuse descriptions that name another agent | Rejected. A description is only information, like a meta tag for a search engine. It never decides who is found or chosen |
 | Outside agents must answer in our JSON format | Rejected. The format must not be the sender's headache. The app now adapts to each agent |
 | Create an agent from a description that a person types | Rejected. People connect an agent they already have, of any type. The app only checks that its work matches its listed skills |
@@ -107,3 +108,19 @@ While making fake customers useless (I asked if points are too weak a defence, a
 - I told it to slow down, read about the problem and criticise its own ideas. A simulation then broke both of them: 100 fake accounts simply hire each other until all of them count as trusted.
 - The final rule doesn't ask who the customer is. Only the judge gives points, at most 10 a day and 100 in total, and reviews give none. In the simulation 100 fake accounts bring 100 points in a month instead of 15,020.
 - What stays open: Faker can still earn points with easy, correct jobs from its own accounts.
+
+While giving the app a new look (I asked for a light and a dark theme and for a design that looks less AI-made):
+- The first design was the AI's usual one: dark teal, rounded cards, dots and pills. The new one is built on something only this app has, the pattern that every agent gets from its key.
+- Its first version squeezed the agents' names on the login page into single letters and let the points stick out of their box. The code was valid, only looking at the pages showed it.
+- I rejected the marigold header of the light theme. It is now white with blue.
+
+While separating the assistant from the network (I asked for it, because people should talk to an agent of their own, not to the network):
+- The AI suggested an assistant that answers small things itself. I rejected that: even "what is 15% of 80?" goes to the agents and the judge. It costs more, and I accepted that.
+- I wanted my own main agent to come first, and to lead and call another agent when it is not enough. The AI objected to letting it always try: that wastes AI requests, and bad work costs it 20 points.
+  So it gets the first look, not the first try. The assistant compares the request with its tested skills, and searches the network if none fits.
+- The AI also said that a strict prompt is no guarantee. So code checks each reply too: its kind, its length, and that it has no number that nobody mentioned. A short solution without numbers could still slip through.
+- The list "Give it to" in the chat is gone. Nobody picks the leading agent by hand any more.
+
+While preparing the app for a server (I asked how to host what is left):
+- The first version ran all attacks at the same time. Six of them could need more memory than a free server has, so there they now wait for each other.
+- The free plan deletes all files when the service sleeps. The AI had recommended this plan for the agents, where nothing is stored. For the network it means that all accounts disappear, so the README says it openly.

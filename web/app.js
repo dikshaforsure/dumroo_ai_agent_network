@@ -297,7 +297,7 @@ const runItem = (run) => el("li", {}, el("div", { class: "head" }, el("a", { hre
   meta(clock(run.started), ...run.reputation.map((r) => `${r.agent}: ${r.before === r.after ? `stayed at ${r.after}` : `${r.before} to ${r.after}`} points`)));
 
 const pointsOf = (report) => el("div", { class: "points" }, ...report.reputation.map((r) => el("div", { class: "trust" }, el("div", { class: "words" }, el("b", {}, r.agent),
-  el("span", {}, r.before === r.after ? `Stayed at ${r.after} points` : `From ${r.before} to ${r.after} points`)), bar(r.after, [], r.before))));
+  el("span", {}, r.before === r.after ? `Stayed at ${r.after} points` : `From ${r.before} to ${r.after} points`)), bar(r.after, r.before))));
 
 function evidenceOf(report) {
   const refused = report.steps.filter((s) => s.blocked).length;
@@ -397,6 +397,6 @@ if (document.body.dataset.page === "admin") {
 }
 $("copy")?.addEventListener("click", (event) => copyText(event.currentTarget, $("command").textContent));
 $("stop-all")?.addEventListener("click", (event) => doIt(event.currentTarget, "/api/stop-all", {}, "All agents are stopped. Resume them one by one in the overview."));
-if ($("account")) call("/api/session").then((session) => $("account").replaceChildren(...accountBar(session))).catch(() => {});
+if ($("account")) call("/api/session").then((session) => $("account").replaceChildren(...networkBar(session))).catch(() => {});
 showAdmin();
 keepFresh();

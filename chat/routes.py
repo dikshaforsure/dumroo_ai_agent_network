@@ -6,13 +6,14 @@ from fastapi import Cookie, Depends, FastAPI, Response
 from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
+from assistant import mind
 from llm import Llm
 from network.config import MAX_ABOUT, MAX_SKILLS, Refused
 
 from . import credits
 from .accounts import SESSION_TIME, Accounts
 from .chats import Chats
-from .my_agents import MyAgents, helper_profile
+from .my_agents import MyAgents
 from .simulations import Simulations, as_file
 from .store import open_store
 
@@ -26,7 +27,6 @@ class Login(BaseModel):
 
 class Message(BaseModel):
     text: str = Field(max_length=4000)
-    lead: str = Field(max_length=40)
     chat: int | None = None
 
 
@@ -76,14 +76,15 @@ class Pause(BaseModel):
 class PersonalApp:
     """Accounts and chats on top of a running network."""
 
-    def __init__(self, app: FastAPI, url: str, folder: Path, llm: Llm):
+    def __init__(self, app: FastAPI, url: str, folder: Path, llm: Llm, public: str = "", attacks_a_day: int | None = None):
+        """`url` is where the app itself reaches the network. `public` is the address that people see, if that is another one."""
         folder.mkdir(parents=True, exist_ok=True)
         self.db = open_store(str(folder / "app.db"))
         self.accounts = Accounts(self.db)
         self.agents = MyAgents(self.db, url, folder / "agents", llm, app.state.network, self.accounts)
         self.chats = Chats(self.db, self.agents)
-        self.simulations = Simulations(self.db)
-        self.url = url
+        self.simulations = Simulations(self.db, attacks_a_day)
+        self.address = public or url
         self._add_routes(app)
 
     def start(self) -> None:
@@ -100,16 +101,18 @@ class PersonalApp:
             return self.accounts.user_of(session)
 
         def let_in(response: Response, user: dict) -> dict:
-            response.set_cookie("session", self.accounts.start_session(user), max_age=SESSION_TIME, httponly=True, samesite="strict")
+            response.set_cookie("session", self.accounts.start_session(user), max_age=SESSION_TIME, httponly=True, samesite="strict", secure=self.address.startswith("https://"))
             return {"name": user["name"]}
 
         @app.post("/api/signup")
         def sign_up(login: Login, response: Response):
             user = self.accounts.sign_up(login.username, login.password)
             try:
-                self.agents.add(user, helper_profile(user["name"]), helper=True)
+                self.agents.add(user, mind.profile(user["name"]), helper=True)
             except Refused as refusal:
                 self.accounts.remove(user)
+                if refusal.status == 429:
+                    raise Refused(429, "No more new accounts can be made today. Try again tomorrow") from refusal
                 raise Refused(409, "This username is taken, or too close to another one. Choose a different one") from refusal
             except Exception:
                 self.accounts.remove(user)
@@ -146,7 +149,7 @@ class PersonalApp:
 
         @app.post("/api/chats")
         def send(message: Message, user: dict = Depends(person)):
-            return {"chat": self.chats.send(user, message.chat, message.text, message.lead)}
+            return {"chat": self.chats.send(user, message.chat, message.text)}
 
         @app.post("/api/chats/{chat_id}/stop")
         def stop(chat_id: int, user: dict = Depends(person)):
@@ -163,7 +166,7 @@ class PersonalApp:
 
         @app.post("/api/my-agents/code")
         def new_code(user: dict = Depends(person)):
-            return {"code": self.agents.new_code(user), "network": self.url}
+            return {"code": self.agents.new_code(user), "network": self.address}
 
         @app.post("/api/my-agents/check")
         def check(wanted: Check, user: dict = Depends(person)):
@@ -182,6 +185,11 @@ class PersonalApp:
         @app.post("/api/my-agents/{agent_id}/pause")
         def pause(agent_id: str, wanted: Pause, user: dict = Depends(person)):
             self.agents.pause(user, agent_id, wanted.paused)
+            return {}
+
+        @app.post("/api/my-agents/{agent_id}/main")
+        def choose_main(agent_id: str, user: dict = Depends(person)):
+            self.agents.choose_main(user, agent_id)
             return {}
 
         @app.get("/api/simulations")
@@ -226,7 +234,7 @@ class PersonalApp:
         @app.get("/api/owner-code")
         def owner_code(user: dict = Depends(person)):
             """For an agent that runs somewhere else. Only its owner ever sees this."""
-            return {"owner": user["name"], "code": self.agents.secret(user), "network": self.url}
+            return {"owner": user["name"], "code": self.agents.secret(user), "network": self.address}
 
         def page(name: str, private: bool):
             def show(session: str | None = Cookie(None)):

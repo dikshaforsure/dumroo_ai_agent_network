@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS events (
 
 # What was added later. An older database gets these when it is opened. "users" belongs to the app.
 ADDED = [("jobs", "plan", "TEXT NOT NULL DEFAULT '[]'"), ("jobs", "plans", "INTEGER NOT NULL DEFAULT 0"), ("owners", "person", "INTEGER NOT NULL DEFAULT 0"),
-         ("agents", "helper", "INTEGER NOT NULL DEFAULT 0"), ("users", "ai", "INTEGER NOT NULL DEFAULT 0")]
+         ("agents", "helper", "INTEGER NOT NULL DEFAULT 0"), ("users", "ai", "INTEGER NOT NULL DEFAULT 0"),
+         ("users", "main_agent", "TEXT NOT NULL DEFAULT ''")]
 
 
 class Database:

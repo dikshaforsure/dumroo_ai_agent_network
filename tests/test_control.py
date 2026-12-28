@@ -3,7 +3,7 @@ import re
 import threading
 
 import pytest
-from conftest import ROOT, World
+from conftest import ROOT, Member, World
 
 from network import attack_runs
 
@@ -145,3 +145,21 @@ def test_without_ai_the_pages_say_so_and_no_task_starts(world):
     assert world.http.get("/api/state").json()["ai"] == "No AI is connected"
     refused = world.http.post("/api/tasks", headers=world.admin, json={"goal": "Anything", "leader_id": boss.id})
     assert refused.status_code == 503 and "No AI is connected" in refused.json()["error"]
+
+
+def test_every_page_has_both_themes():
+    """The theme is set before the styles load, so that no page flashes in the wrong one."""
+    pages = list((ROOT / "web").glob("*.html"))
+    for page in pages:
+        text = page.read_text(encoding="utf-8")
+        assert 0 < text.find("/static/theme.js") < text.find("/static/style.css") and text.count('id="theme"') == 1, page.name
+    assert len(pages) > 10
+
+
+def test_a_public_network_limits_what_strangers_can_use_up(tmp_path):
+    made = World(tmp_path, joins_a_day=1)
+    made.member("First")
+    assert "tomorrow" in Member(made, "Second").join().json()["error"]
+    made.db.run("UPDATE agents SET joined = joined - 86401")
+    made.member("Second")
+    made.network.close()

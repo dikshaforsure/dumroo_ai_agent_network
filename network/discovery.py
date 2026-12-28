@@ -46,13 +46,17 @@ def search(db: Database, settings: Settings, need: str, exclude: set[str], owner
     for agent in db.all("SELECT * FROM agents ORDER BY name"):
         if agent["id"] in exclude or why_not(db, settings, agent):
             continue
-        skills = [skill["name"] for skill in json.loads(agent["skills"]) if skill["name"] in json.loads(agent["verified"])]
-        done = db.one("SELECT COUNT(*) AS n FROM jobs WHERE worker_id = ? AND status = 'good' AND task_id IS NOT NULL", agent["id"])["n"]
-        card = {"name": agent["name"], "owner": agent["owner"], "tested_skills": skills, "points": trust.score(db, agent["id"]), "jobs_done": done}
-        card["can_hire"] = card["points"] >= MIN_TO_HIRE and "hire_agents" in json.loads(agent["allowed"])
-        card["same_owner"] = agent["owner"].lower() == owner.lower()
-        found.append(((-len(wanted & _words(" ".join(skills))), agent["name_key"] != named, not card["same_owner"], -card["points"], -done), card))
+        card = card_of(db, agent, owner)
+        found.append(((-len(wanted & _words(" ".join(card["tested_skills"]))), agent["name_key"] != named, not card["same_owner"], -card["points"], -card["jobs_done"]), card))
     return [card for _, card in sorted(found, key=lambda pair: pair[0])][:MAX_FOUND]
+
+
+def card_of(db: Database, agent: dict, owner: str) -> dict:
+    """What an agent of `owner` gets to know about another one before it hires: only facts that the network has checked."""
+    points = trust.score(db, agent["id"])
+    return {"name": agent["name"], "owner": agent["owner"], "tested_skills": [skill["name"] for skill in json.loads(agent["skills"]) if skill["name"] in json.loads(agent["verified"])],
+            "points": points, "jobs_done": db.one("SELECT COUNT(*) AS n FROM jobs WHERE worker_id = ? AND status = 'good' AND task_id IS NOT NULL", agent["id"])["n"],
+            "can_hire": points >= MIN_TO_HIRE and "hire_agents" in json.loads(agent["allowed"]), "same_owner": agent["owner"].lower() == owner.lower()}
 
 
 def _as_name(text: str) -> str:

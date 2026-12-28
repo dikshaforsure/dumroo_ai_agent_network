@@ -2,7 +2,6 @@
 "use strict";
 
 const WORKING = ["reading", "running"];
-const ENDED = { done: "Finished", failed: "Did not finish", stopped: "Stopped" };
 const IDEAS = [
   "Make a quiz with 5 questions about fractions for class 6, with an answer key",
   "Write a polite letter to my landlord about a leaking tap, in Hindi and English",
@@ -61,9 +60,10 @@ function teamTree(team) {
 // ---- Login and sign up ----
 
 if ($("entry")) {
-  const people = [["You", "8c1f5e0a93b7d2f1642e", "", true, "running", "Waiting for Writer"], ["Writer", "d3a91b07fc5e281d4c93", "You", false, "offered", "Waiting for Translator", "Meera"],
+  const ME = "Your assistant";
+  const people = [[ME, "8c1f5e0a93b7d2f1642e", "", true, "running", "Waiting for Writer"], ["Writer", "d3a91b07fc5e281d4c93", ME, false, "offered", "Waiting for Translator", "Meera"],
     ["Translator", "3b7f02e9d15ac84f7b11", "Writer", false, "offered", "Waiting for Checker", "Ravi"], ["Checker", "f15b3d907ae1c2845d02", "Translator", false, "judging", "Being checked", "Chen"]];
-  $("scene").append(teamTree(people.map(([name, id, hired_by, lead, state, doing, owner]) => ({ name: lead ? "Your Helper" : name, id, hired_by: hired_by === "You" ? "Your Helper" : hired_by, lead, mine: lead, role: lead ? "handed the task over" : hired_by === "You" ? "leads the task" : "", owner, state, doing }))));
+  $("scene").append(teamTree(people.map(([name, id, hired_by, lead, state, doing, owner]) => ({ name, id, hired_by, lead, mine: lead, role: lead ? "handed the task over" : hired_by === ME ? "leads the task" : "", owner, state, doing }))));
   $("entry").addEventListener("submit", (event) => {
     event.preventDefault();
     busy(event.submitter || $("entry").querySelector("button"), async () => {
@@ -73,38 +73,42 @@ if ($("entry")) {
   });
 }
 
-// ---- The list of chats ----
+// ---- The sidebar of the assistant ----
 
-function drawSide(me) {
+function drawChats(chats) {
   const chosen = Number(param("chat"));
-  const list = el("ul", { class: "chats" }, ...me.chats.map((chat) => el("li", {}, el("a", { class: "item", href: `/?chat=${chat.id}`, "data-key": `chat${chat.id}`, title: chat.title, ...(chat.id === chosen ? { "aria-current": "page" } : {}) },
-    el("span", {}, chat.title), chat.working ? el("span", { class: "dot" }, el("span", { class: "hidden" }, "Working")) : null))), me.chats.length ? null : el("li", { class: "empty" }, "Your chats appear here."));
-  const scrolled = $("side").querySelector(".chats")?.scrollTop;
-  requestAnimationFrame(() => { list.scrollTop = scrolled || 0; });
-  return [el("a", { class: "button new", href: "/", "data-key": "new" }, icon("plus"), "New chat"),
-    el("h2", {}, "Your chats"), list];
+  if (!chats.length) return el("li", { class: "empty" }, "Your chats appear here.");
+  return chats.map((chat) => el("li", {}, el("a", { class: "item", href: `/?chat=${chat.id}`, "data-key": `chat${chat.id}`, title: chat.title, ...(chat.id === chosen ? { "aria-current": "page" } : {}) },
+    el("span", {}, chat.title), chat.working ? el("span", { class: "dot" }, el("span", { class: "hidden" }, "Working")) : null)));
 }
 
-/** On narrow screens the chats and the output slide in. */
-function slide(id, open) {
-  const panel = $(id);
-  panel.classList.toggle("open", open);
-  $(`open-${id}`).setAttribute("aria-expanded", String(open));
-  $("shade").hidden = !document.querySelector(".side.open, .output.open");
-  if (open) (panel.querySelector(".close, a, button"))?.focus();
-  else if (panel.contains(document.activeElement)) $(`open-${id}`).focus();
+/** On narrow screens the sidebar slides in. */
+function slide(open) {
+  $("side").classList.toggle("open", open);
+  $("open-side").setAttribute("aria-expanded", String(open));
+  $("shade").hidden = !open;
+  if (open) $("side").querySelector("a").focus();
+  else if ($("side").contains(document.activeElement)) $("open-side").focus();
+}
+
+if (document.body.classList.contains("app")) {
+  $("open-side").addEventListener("click", () => slide(true));
+  $("shade").addEventListener("click", () => slide(false));
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape") slide(false); });
 }
 
 // ---- Chat ----
 
 let me = null;
 let chat = null;
-let chosen = 0;  // the entry whose output is shown, or 0 for the newest one
+let shownEnd = 0;  // the newest entry that was shown with its end
 const turns = new Map();
 
 const chatId = () => Number(param("chat")) || null;
 const lastEntry = () => chat?.entries.at(-1);
 const isWorking = () => WORKING.includes(lastEntry()?.status);
+const assistant = () => me.agents.find((agent) => agent.helper);
+const mainAgent = () => me.agents.find((agent) => agent.main);
 
 /** Simple formatting that AI models use: headings, lists and bold. Everything else stays as it was written. */
 function prose(text) {
@@ -124,81 +128,103 @@ function prose(text) {
   return el("div", { class: "prose" }, ...blocks.filter(Boolean));
 }
 
-function drawTurn(entry) {
-  const parts = [el("p", { class: "said" }, entry.text)];
-  const again = () => {
-    const button = el("button", { class: "button small", "data-key": `again${entry.id}` }, "Edit and send again");
-    button.addEventListener("click", () => { $("text").value = entry.text; $("text").focus(); });
-    return button;
-  };
-  if (entry.status === "reading") return [...parts, el("p", { class: "now" }, "Helper is reading your message")];
-  if (!entry.team.length) {
-    if (entry.status === "running") return [...parts, el("p", { class: "now" }, "The task is starting")];
-    if (entry.status !== "replied") return [...parts, el("div", { class: "end" }, badge(entry.status, ENDED[entry.status]), muted(`${entry.reply}.`), again())];
-    const helper = me.agents.find((agent) => agent.helper);
-    return [...parts, el("div", { class: "answer" }, mark(helper?.id), el("p", {}, entry.reply))];
-  }
-  parts.push(teamTree(entry.team));
-  const step = (one) => el("li", { class: ["blocked", "rejected"].includes(one.kind) ? "alarm" : "" }, el("strong", {}, one.text), one.reason ? muted(one.reason) : null);
+const now = (text) => el("p", { class: "now" }, text);
+const step = (one) => [el("strong", {}, one.text), one.reason ? muted(one.reason) : null];
+const stepList = (steps) => el("ol", { class: "list timeline" }, ...steps.map((one) => el("li", { class: ["blocked", "rejected"].includes(one.kind) ? "alarm" : "" }, ...step(one).filter(Boolean))));
+
+/** Details that belong to one entry. They stay open when the entry is drawn again, also when its work has ended. */
+const fold = (entry, title, ...inside) => el("details", { class: "story", "data-open": `more${entry.id}` }, el("summary", { "data-key": `more${entry.id}` }, title), ...inside);
+
+/** Who leads the work. Until the assistant has chosen somebody, it is still looking. */
+function whoLeads(team) {
+  const leader = team.find((agent) => !agent.lead && agent.role === "leads the task");
+  if (!leader) return "Your assistant is looking for the right agent";
+  return leader.mine ? `Your agent ${leader.name} leads this` : `${leader.name}, owned by ${leader.owner}, leads this`;
+}
+
+function atWork(entry) {
+  if (!entry.team.length) return [now("Your assistant is passing your request on")];
   const newest = entry.steps.at(-1);
-  if (entry.status === "running" && newest) parts.push(el("div", { class: "latest" }, el("strong", {}, newest.text), newest.reason ? muted(newest.reason) : null));
-  parts.push(el("details", { "data-open": `steps${entry.id}` }, el("summary", { "data-key": `steps${entry.id}` }, `All ${number(entry.steps.length, "step")}`), el("ol", { class: "list timeline" }, ...entry.steps.map(step))));
-  if (entry.status !== "running") {
-    const show = el("button", { class: "button small show", "data-key": `show${entry.id}` }, "Show output");
-    show.addEventListener("click", () => { chosen = entry.id; drawOutput(); slide("output", true); });
-    parts.push(el("div", { class: "end" }, badge(entry.status, ENDED[entry.status]), muted(entry.outcome ? `${entry.outcome}.` : "", ` ${number(entry.used.total, "credit")} used.`), entry.result ? show : again()));
-  }
-  return parts;
+  return [now(whoLeads(entry.team)), teamTree(entry.team), newest ? el("div", { class: "latest" }, ...step(newest)) : null,
+    fold(entry, `All ${number(entry.steps.length, "step")}`, stepList(entry.steps))];
 }
 
-function drawOutput() {
-  const shown = chat?.entries.find((entry) => entry.id === chosen) || chat?.entries.findLast((entry) => entry.team.length);
-  $("open-output").hidden = !shown;
-  for (const [id, turn] of turns) turn.classList.toggle("shown", id === shown?.id);
-  draw($("output"), shown || null, (entry) => {
-    const close = el("button", { class: "button small close", "data-key": "close-output" }, "Close");
-    close.addEventListener("click", () => slide("output", false));
-    if (!entry) return [el("div", { class: "head" }, el("h2", {}, "Output")), el("div", { class: "body" }, muted("The finished work appears here."))];
-    const buttons = [];
-    if (entry.result) {
-      const copy = el("button", { class: "button small", "data-key": "copy-output" }, icon("copy"), el("span", {}, "Copy"));
-      copy.addEventListener("click", () => copyText(copy, entry.result));
-      const save = el("button", { class: "button small", "data-key": "save-output" }, icon("download"), "Download");
-      save.addEventListener("click", () => {
-        const link = el("a", { href: URL.createObjectURL(new Blob([entry.result], { type: "text/plain;charset=utf-8" })), download: `${entry.text.replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim().slice(0, 40) || "output"}.txt` });
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-      });
-      buttons.push(copy, save);
-    }
-    const ready = entry.parts.filter((part) => part.work);
-    const progress = entry.parts.map((part) => el("li", { class: part.work ? "done" : "" }, el("p", {}, part.part), part.by ? muted(`${part.work ? "Done" : "To do"} by ${part.by}`) : null,
-      part.work ? longText("Read this part", part.work) : null));
-    return [el("div", { class: "head" }, el("h2", {}, "Output"), el("div", { class: "row" }, ...buttons, close)),
-      el("div", { class: "body" }, el("p", { class: "task" }, entry.text),
-        entry.result ? prose(entry.result) : muted(entry.status === "running" ? "The agents are still working. Finished parts appear below." : ready.length ? "There is no final result, but these parts were finished." : "This task ended without a result."),
-        entry.verdict?.score ? el("section", {}, verdict(entry.verdict, "The judge")) : null,
-        progress.length ? el("section", {}, el("h3", {}, "Parts of the work"), el("ol", { class: "steps" }, ...progress)) : null,
-        el("section", {}, el("h3", {}, `${number(entry.used.total, "credit")} used`), el("ul", { class: "spent" }, ...entry.used.items.map((item) => el("li", {}, el("span", {}, item.words), el("span", {}, String(item.credits)))))))];
+function copyButton(entry) {
+  const button = el("button", { class: "button small", "data-key": `copy${entry.id}` }, icon("copy"), el("span", {}, "Copy"));
+  button.addEventListener("click", () => copyText(button, entry.result));
+  return button;
+}
+
+function saveButton(entry) {
+  const name = entry.text.replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim().slice(0, 40) || "result";
+  const button = el("button", { class: "button small", "data-key": `save${entry.id}` }, icon("download"), "Download");
+  button.addEventListener("click", () => {
+    const link = el("a", { href: URL.createObjectURL(new Blob([entry.result], { type: "text/plain;charset=utf-8" })), download: `${name}.txt` });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   });
+  return button;
 }
 
-/** Why this agent cannot lead right now, or an empty text. */
-const cannotLead = (agent) => (agent.points < agent.needs.hire ? (agent.note ? "not tested" : "taking its test") : agent.paused ? "paused" : agent.status !== "active" ? "stopped" : !agent.online ? "offline" : agent.busy ? "busy" : "");
+function againButton(entry) {
+  const button = el("button", { class: "button small", "data-key": `again${entry.id}` }, "Edit and send again");
+  button.addEventListener("click", () => { $("text").value = entry.text; $("text").focus(); });
+  return button;
+}
+
+const partList = (parts) => el("ol", { class: "steps" }, ...parts.map((part) => el("li", { class: part.work ? "done" : "" }, el("p", {}, part.part),
+  part.by ? muted(`${part.work ? "Done" : "To do"} by ${part.by}`) : null, part.work ? longText("Read this part", part.work) : null)));
+
+const spent = (used) => el("ul", { class: "spent" }, ...used.items.map((item) => el("li", {}, el("span", {}, item.words), el("span", {}, String(item.credits)))));
+
+function whoAndWhy(entry) {
+  return fold(entry, "Who worked on this and why", teamTree(entry.team), el("h3", {}, "What happened"), stepList(entry.steps),
+    ...(entry.parts.length ? [el("h3", {}, "Parts of the work"), partList(entry.parts)] : []), el("h3", {}, `${number(entry.used.total, "credit")} used`), spent(entry.used));
+}
+
+/** What the assistant says at the end, the result as the agents made it, and how it came about. */
+function ended(entry) {
+  const saved = entry.result ? [] : entry.parts.filter((part) => part.work);
+  return [el("p", { class: "says" }, entry.says || `${entry.reply}.`),
+    entry.result ? el("div", { class: "work" }, prose(entry.result)) : null,
+    ...(saved.length ? [el("h3", {}, "These parts were finished"), partList(saved)] : []),
+    el("div", { class: "row" }, ...(entry.result ? [copyButton(entry), saveButton(entry)] : []), entry.status === "done" ? null : againButton(entry)),
+    entry.verdict?.score ? verdict(entry.verdict, "The judge") : null, entry.team.length ? whoAndWhy(entry) : null];
+}
+
+function answer(entry) {
+  if (entry.status === "reading") return [now("Your assistant is reading your message")];
+  if (entry.status === "replied") return [el("p", { class: "says" }, entry.reply)];
+  return entry.status === "running" ? atWork(entry) : ended(entry);
+}
+
+function drawTurn(entry) {
+  return [el("p", { class: "said" }, entry.text), el("div", { class: "answer" }, el("span", { class: "face", "aria-hidden": "true" }, icon("chat")), el("div", {}, ...answer(entry).filter(Boolean)))];
+}
+
+/** Why this agent cannot lead right now, for a sentence that starts with its name. Or an empty text. */
+function cannotLead(agent) {
+  const { hire } = agent.needs;
+  if (agent.points < hire) return agent.verified.length ? `has fewer than ${hire} points` : agent.note ? "is not tested yet" : "is taking its entry test";
+  if (agent.paused) return "is paused";
+  if (agent.status !== "active") return "is stopped";
+  if (!agent.online) return "is offline";
+  return agent.busy ? "is busy" : "";
+}
+
+/** Why nothing can be sent right now, or an empty text. */
+function notReady() {
+  const { left, filled_up } = me.credits;
+  if (left < 5) return `You have ${number(left, "credit")} left, and a task needs 5. They are filled up again ${until(filled_up)}.`;
+  if (me.chats.some((chat) => chat.working)) return "Your assistant is working on another request. Wait for it, or stop it in its chat.";
+  const why = cannotLead(assistant());
+  if (!why) return "";
+  return `Your assistant ${why}. ${assistant().note ? `${assistant().note}.` : "You can send a request as soon as it is ready."}`;
+}
 
 function drawComposer() {
-  const leaders = me.agents.filter((agent) => agent.allowed.includes("hire_agents"));
-  const wanted = $("lead").value || localStorage.getItem("lead");
-  if (document.activeElement !== $("lead")) draw($("lead"), leaders.map((agent) => [agent.id, agent.helper ? "Helper" : agent.name, cannotLead(agent)]), (all) => all.map(([value, name, why]) => el("option", { value }, why ? `${name} (${why})` : name)));
-  if (leaders.some((agent) => agent.id === wanted)) $("lead").value = wanted;
   const working = isWorking();
-  const lead = leaders.find((agent) => agent.id === $("lead").value);
-  const why = working || !lead ? "" : cannotLead(lead);
-  const name = lead?.helper ? "Helper" : lead?.name;
-  const { left, filled_up } = me.credits;
-  const note = working ? "" : left < 5 ? `You have ${number(left, "credit")} left, and a task needs 5. They are filled up again ${until(filled_up)}.`
-    : why === "taking its test" ? `${name} is taking its entry test. You can send a task when it has passed.`
-      : why === "not tested" ? `${name} has not passed its entry test yet. ${lead.note}.` : why === "busy" ? `${name} is working on another task. Wait for it, or choose another agent to lead.` : why ? `${name} is ${why}. Choose another agent to lead.` : "";
+  const note = working ? "" : notReady();
   $("not-ready").hidden = !note;
   if ($("not-ready").textContent !== note) $("not-ready").textContent = note;
   $("send").hidden = working;
@@ -206,27 +232,44 @@ function drawComposer() {
   if ($("send").getAttribute("aria-busy") !== "true") $("send").disabled = Boolean(note) || Boolean(me.ai);
 }
 
+/** Who gets the first look at a request. */
+function drawFirstLook(main) {
+  if (!main) return ["You have no agent of your own yet, so I search the whole network. ", el("a", { href: "/my-agents#add" }, "Add your agent")];
+  const name = el("strong", {}, main.name);
+  return main.why ? [name, `, your main agent, ${main.why}, so I search the network.`] : [name, ", your main agent, gets the first look. If it doesn't fit, I search the network."];
+}
+
+/** Follow the newest text, but show a finished answer from its start. */
+function keepInView(scroll, atEnd) {
+  const last = lastEntry();
+  if (!last || last.id === shownEnd) return;
+  if (!isWorking()) shownEnd = last.id;
+  if (!atEnd) return;
+  if (isWorking()) scroll.scrollTop = scroll.scrollHeight;
+  else turns.get(last.id).querySelector(".answer").scrollIntoView();
+}
+
 function drawChat() {
   const scroll = $("talk");
   const atEnd = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80;
   const title = chat ? chat.title : "New chat";
-  document.title = `${title} - Agent network`;
+  document.title = `${title} - My assistant`;
   $("bar-title").textContent = title;
   $("welcome").hidden = Boolean(chatId());
+  const main = mainAgent();
+  draw($("first-look"), main ? { name: main.name, why: cannotLead(main) } : null, drawFirstLook);
   for (const entry of chat?.entries || []) {
     if (!turns.has(entry.id)) {
       turns.set(entry.id, el("article", { class: "turn" }));
       $("entries").append(turns.get(entry.id));
-      chosen = 0;
     }
     draw(turns.get(entry.id), entry, drawTurn);
   }
-  drawOutput();
   drawComposer();
   const last = lastEntry();
-  const said = !last ? "" : last.team.length ? `${last.team[0].name}: ${last.team[0].doing}` : last.reply;
+  const said = !last ? "" : last.says || last.reply || (last.team.length ? whoLeads(last.team) : "");
   if ($("live").textContent !== said) $("live").textContent = said;
-  if (atEnd) scroll.scrollTop = scroll.scrollHeight;
+  keepInView(scroll, atEnd);
 }
 
 /** On a phone this would open the keyboard over the page. */
@@ -237,7 +280,7 @@ async function send(event) {
   const text = $("text").value.trim();
   if (!text || $("send").hidden || $("send").disabled) return $("text").focus();
   await busy($("send"), async () => {
-    const reply = await call("/api/chats", { text, lead: $("lead").value, chat: chatId() });
+    const reply = await call("/api/chats", { text, chat: chatId() });
     $("text").value = "";
     if (!chatId()) history.replaceState(null, "", `/?chat=${reply.chat}`);
     await refresh();
@@ -254,37 +297,59 @@ const RETRY = "Change it or your agent, then test it again.";
 const skillLine = (agent) => ({ skill, state, why }) => el("li", { class: state }, icon(state === "passed" ? "check" : state === "failed" ? "cross" : "info"),
   el("div", {}, el("strong", {}, skill), ` ${{ passed: "Passed its test", failed: "Did not pass its test", testing: agent.online ? "Is being tested" : "Will be tested when your agent is reachable" }[state]}`, state === "failed" ? el("p", {}, `${why.replace(/\.$/, "")}. ${RETRY}`) : null));
 
-function drawMine(agents) {
-  return agents.map((agent) => {
-    const act = (text, label, work) => {
-      const button = el("button", { class: "button small", "data-key": `${text}${agent.id}`, "aria-label": `${label} ${agent.name}` }, text);
-      button.addEventListener("click", () => busy(button, work));
-      return button;
-    };
-    const mine = !agent.helper && !agent.elsewhere;
-    const failed = mine && agent.tests.some((test) => test.state === "failed");
-    const buttons = mine ? el("div", { class: "row acts" },
-      failed && !agent.paused ? act("Test again", "Test again:", async () => {
-        await call(`/api/my-agents/${agent.id}/test`, {});
-        await refresh();
-        notify(`${agent.name} is being tested again.`, "good");
-      }) : null,
-      agent.paused ? null : act("Edit", "Edit", async () => startEditing(agent)),
-      act(agent.paused ? "Resume" : "Pause", agent.paused ? "Resume" : "Pause", async () => {
-        await call(`/api/my-agents/${agent.id}/pause`, { paused: !agent.paused });
-        await refresh();
-        notify(agent.paused ? `${agent.name} is starting again.` : `${agent.name} is paused. Nobody can hire it now.`, "good");
-      })) : null;
-    const testing = mine ? !agent.verified.length && !failed : !agent.verified.length && !agent.note;
-    const status = agent.status === "stopped" ? badge("stopped") : agent.paused ? badge("", "Paused") : testing && agent.online ? badge("running", "Taking its test") : agent.busy ? badge("running", "Working") : badge(agent.online ? "online" : "offline");
-    const away = mine && !agent.paused && !agent.online ? (agent.link.where === "home" ? "Not reachable. Start connect.py on your computer again, with the command under Edit." : "Not reachable. Check that it is running at its web address.") : "";
-    return el("li", {}, el("div", { class: "who" }, mark(agent.id), el("div", {}, el("a", { class: "name", href: `/agent?id=${agent.id}`, "data-key": agent.id }, agent.helper ? "Helper" : agent.name),
-      muted(agent.helper ? "Finds the right agent for each task. Every account has one." : agent.about))), trust(agent),
-      el("div", { class: "more" }, el("div", { class: "row" }, status, ...(mine ? [] : agent.skills.map((skill) => el("span", { class: "tested" }, agent.verified.includes(skill.name) ? icon("check") : null, `${skill.name}${agent.verified.includes(skill.name) ? "" : " (not tested yet)"}`))),
-        agent.elsewhere ? el("span", { class: "tested" }, "Runs by itself") : null, agent.jobs_done ? el("span", { class: "tested" }, `${number(agent.jobs_done, "job")} finished for others`) : null),
-        mine ? el("ul", { class: "tests" }, ...agent.tests.map(skillLine(agent))) : null,
-        away || (!mine && agent.note) ? el("p", { class: "note" }, away || agent.note) : null, buttons));
-  });
+function agentStatus(agent, failed) {
+  if (agent.status === "stopped") return badge("stopped");
+  if (agent.paused) return badge("", "Paused");
+  if (agent.online && !agent.verified.length && !failed) return badge("running", "Taking its test");
+  return agent.busy ? badge("running", "Working") : badge(agent.online ? "online" : "offline");
+}
+
+/** What the person can do with one of their agents. One that runs elsewhere is changed where it runs. */
+function agentButtons(agent, failed) {
+  const act = (text, work, label = text) => {
+    const button = el("button", { class: "button small", "data-key": `${text}${agent.id}`, "aria-label": `${label} ${agent.name}` }, text);
+    button.addEventListener("click", () => busy(button, work));
+    return button;
+  };
+  const change = (what, given, done) => async () => {
+    await call(`/api/my-agents/${agent.id}/${what}`, given);
+    await refresh();
+    notify(done, "good");
+  };
+  const main = agent.main ? null : act("Make main agent", change("main", {}, `${agent.name} is your main agent now. It gets the first look at your requests.`), "Make this your main agent:");
+  if (agent.elsewhere) return [main];
+  return [main, failed && !agent.paused ? act("Test again", change("test", {}, `${agent.name} is being tested again.`), "Test again:") : null,
+    agent.paused ? null : act("Edit", async () => startEditing(agent)),
+    agent.paused ? act("Resume", change("pause", { paused: false }, `${agent.name} is starting again.`)) : act("Pause", change("pause", { paused: true }, `${agent.name} is paused. Nobody can hire it now.`))];
+}
+
+/** Why nobody can reach an agent, or why it is not tested. */
+function agentNote(agent, connected) {
+  if (!connected) return agent.note;
+  if (agent.paused || agent.online) return "";
+  return agent.link.where === "home" ? "Not reachable. Start connect.py on your computer again, with the command under Edit." : "Not reachable. Check that it is running at its web address.";
+}
+
+const skillTag = (agent) => ({ name }) => {
+  const passed = agent.verified.includes(name);
+  return el("span", { class: "tested" }, passed ? icon("check") : null, `${name}${passed ? "" : " (not tested yet)"}`);
+};
+
+function firstLook(agent) {
+  const why = cannotLead(agent);
+  return why ? `It ${why}, so your assistant searches the network for now.` : "It gets the first look at your requests.";
+}
+
+function drawMine(agent) {
+  const connected = !agent.helper && !agent.elsewhere;  // It was added with the form on this page.
+  const failed = connected ? agent.tests.some((test) => test.state === "failed") : Boolean(agent.note);
+  const note = agentNote(agent, connected);
+  const buttons = agent.helper ? [] : agentButtons(agent, failed).filter(Boolean);
+  return el("li", {}, el("div", { class: "who" }, mark(agent.id), el("div", {}, el("a", { class: "name", href: `/agent?id=${agent.id}`, "data-key": agent.id }, agent.helper ? "Assistant" : agent.name), agent.main ? el("span", { class: "main-tag" }, "Main agent") : null,
+    muted(agent.helper ? "Passes your requests to the right agent. It does no work itself and can't be hired." : agent.about), agent.main ? muted(firstLook(agent)) : null)), trust(agent),
+    el("div", { class: "more" }, el("div", { class: "row" }, agentStatus(agent, failed), ...(agent.elsewhere ? agent.skills.map(skillTag(agent)) : []),
+      agent.elsewhere ? el("span", { class: "tested" }, "Runs by itself") : null, agent.jobs_done ? el("span", { class: "tested" }, `${number(agent.jobs_done, "job")} finished for others`) : null),
+      connected ? el("ul", { class: "tests" }, ...agent.tests.map(skillLine(agent))) : null, note ? el("p", { class: "note" }, note) : null, buttons.length ? el("div", { class: "row" }, ...buttons) : null));
 }
 
 function addSkill(given) {
@@ -424,17 +489,17 @@ const drawUse = (entry) => el("li", { class: "use" }, el("a", { href: `/?chat=${
 
 async function refresh() {
   me = await call("/api/me");
-  draw($("account"), { name: me.name, credits: me.credits }, accountBar);
+  draw($("account"), { name: me.name, credits: me.credits }, here === "my_agents" ? networkBar : accountBar);
+  if ($("chats")) draw($("chats"), [me.chats, location.search], ([chats]) => drawChats(chats));
   $("ai").hidden = !me.ai;
   const reason = me.ai ? `${me.ai}. Your chats and results are still here.` : "";
   if ($("ai").textContent !== reason) $("ai").textContent = reason;
   if (here === "chat") {
-    draw($("side"), [me.chats, location.search], () => drawSide(me));
     chat = chatId() ? await call(`/api/chats/${chatId()}`) : null;
     drawChat();
   } else if (here === "my_agents") {
     $("owner").textContent = me.name;
-    draw($("mine"), me.agents, drawMine);
+    draw($("mine"), me.agents, (all) => all.map(drawMine));
   } else {
     const usage = await call("/api/usage");
     draw($("balance"), usage, drawBalance);
@@ -462,11 +527,6 @@ async function keepFresh() {
 
 if (!$("entry")) {
   if (here === "chat") {
-    $("open-side").addEventListener("click", () => slide("side", true));
-    $("open-output").addEventListener("click", () => slide("output", true));
-    const closeAll = () => { slide("side", false); slide("output", false); };
-    $("shade").addEventListener("click", closeAll);
-    document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeAll(); });
     $("ideas").append(...IDEAS.map((idea) => {
       const button = el("button", { type: "button" }, idea);
       button.addEventListener("click", () => { $("text").value = idea; $("text").focus(); });
@@ -476,8 +536,7 @@ if (!$("entry")) {
     $("text").addEventListener("keydown", (event) => {
       if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); $("composer").requestSubmit(); }
     });
-    $("lead").addEventListener("change", () => { localStorage.setItem("lead", $("lead").value); drawComposer(); });
-    $("stop").addEventListener("click", () => busy($("stop"), async () => { await call(`/api/chats/${chatId()}/stop`, {}); await refresh(); }));
+    $("stop").addEventListener("click", () => busy($("stop"), async () => { await call(`/api/chats/${chatId()}/stop`, {}); await refresh(); }).then(startTyping));
     startTyping();
   }
   keepFresh();

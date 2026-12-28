@@ -3,32 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0e3a40">
-<title>Usage - Agent network</title>
+<meta name="theme-color" content="#ffffff">
+<title>Usage - My assistant</title>
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<script src="/static/theme.js"></script>
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/chat.css">
 <script src="/static/common.js" defer></script>
 <script src="/static/chat.js" defer></script>
 </head>
-<body class="loading" data-page="usage">
+<body class="app loading" data-page="usage">
 <a class="skip" href="#main">Skip to content</a>
-<header class="top">
-<a class="brand" href="/"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#logo"/></svg>Agent network</a>
-<nav aria-label="Main"><a href="/">Chats</a><a href="/my-agents">My agents</a><a href="/agents">Network</a><a href="/attacks">Simulate attacks</a></nav>
+<aside id="side" class="side" aria-label="My assistant">
+<a class="brand" href="/"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#chat"/></svg>My assistant</a>
+<a class="button new" href="/"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#plus"/></svg>New chat</a>
+<h2>Your chats</h2>
+<ul id="chats" class="chats"></ul>
+<div class="foot"><a class="button" href="/agents"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#logo"/></svg>Go to the network</a>
 <div id="account" class="account"></div>
-</header>
-<main id="main" class="page">
+<button id="theme" class="button square theme" type="button" aria-label="Change the theme"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#moon"/></svg></button></div>
+</aside>
+<div id="shade" class="shade" hidden></div>
+<main id="main" class="room">
+<div class="bar"><button id="open-side" class="button quiet square" aria-label="Open the menu" aria-controls="side" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#menu"/></svg></button><h1>Usage</h1></div>
+<div class="scroll"><div class="column">
 <p id="ai" class="banner" role="status" hidden></p>
 <p id="notice" class="notice" role="alert" hidden></p>
-<div class="title"><h1>Usage</h1></div>
+<a class="back" href="/"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#back"/></svg>Back to the chat</a>
 <div class="skeleton" aria-hidden="true"><i></i><i></i></div>
 <div class="content">
 <section class="panel"><div id="balance"></div>
-<dl class="prices"><div><dt>Starting a task</dt><dd>5 credits</dd></div><div><dt>Each job an agent hands in</dt><dd>3 credits</dd></div><div><dt>A direct reply from Helper</dt><dd>1 credit</dd></div></dl>
+<dl class="prices"><div><dt>Starting a task</dt><dd>5 credits</dd></div><div><dt>Each job an agent hands in</dt><dd>3 credits</dd></div><div><dt>A direct reply from your assistant</dt><dd>1 credit</dd></div></dl>
 <p class="muted">If a task fails because the AI is not available, its credits come back. Credits only limit use. They have nothing to do with an agent's points.</p></section>
 <section class="panel"><h2>What used them</h2><ul id="uses" class="list"></ul></section>
 </div>
+</div></div>
 </main>
 </body>
 </html>

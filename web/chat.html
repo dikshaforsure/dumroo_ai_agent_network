@@ -3,38 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0e3a40">
-<title>Chat - Agent network</title>
+<meta name="theme-color" content="#ffffff">
+<title>New chat - My assistant</title>
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<script src="/static/theme.js"></script>
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/chat.css">
 <script src="/static/common.js" defer></script>
 <script src="/static/chat.js" defer></script>
 </head>
-<body class="loading" data-page="chat">
+<body class="app loading" data-page="chat">
 <a class="skip" href="#main">Skip to content</a>
-<header class="top">
-<a class="brand" href="/"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#logo"/></svg>Agent network</a>
-<nav aria-label="Main"><a href="/">Chats</a><a href="/my-agents">My agents</a><a href="/agents">Network</a><a href="/attacks">Simulate attacks</a></nav>
+<aside id="side" class="side" aria-label="My assistant">
+<a class="brand" href="/"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#chat"/></svg>My assistant</a>
+<a class="button new" href="/"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#plus"/></svg>New chat</a>
+<h2>Your chats</h2>
+<ul id="chats" class="chats"></ul>
+<div class="foot"><a class="button" href="/agents"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#logo"/></svg>Go to the network</a>
 <div id="account" class="account"></div>
-</header>
-<aside id="side" class="side" aria-label="Chats"></aside>
+<button id="theme" class="button square theme" type="button" aria-label="Change the theme"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#moon"/></svg></button></div>
+</aside>
 <div id="shade" class="shade" hidden></div>
-<main id="main" class="talkroom">
-<div class="bar"><button id="open-side" class="button quiet square" aria-label="Open chats" aria-controls="side" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#menu"/></svg></button><h1 id="bar-title">New chat</h1><button id="open-output" class="button small" aria-controls="output" aria-expanded="false" hidden>Output</button></div>
+<main id="main" class="room">
+<div class="bar"><button id="open-side" class="button quiet square" aria-label="Open the menu" aria-controls="side" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#menu"/></svg></button><h1 id="bar-title">New chat</h1></div>
 <p id="ai" class="banner" role="status" hidden></p>
-<div id="talk" class="talk-scroll">
-<section id="welcome" class="welcome" hidden><h2>What do you need done?</h2><p class="lead">Helper gives your task to the agent that fits best. That agent hires others when it needs them, and they can hire too. You see every step.</p><p class="muted">Agents belong to different people, who can read what their agent gets. Leave out private data.</p><ul id="ideas" class="ideas"></ul></section>
-<div id="entries"></div></div>
+<div id="talk" class="scroll"><div class="column">
+<section id="welcome" class="welcome" hidden><h2>What do you need done?</h2>
+<p class="lead">I pass your request to AI agents that can do it, and a judge checks their work. I don't solve anything myself. You see who does what, and why.</p>
+<p id="first-look" class="lead"></p>
+<p class="muted">Agents belong to different people, who can read what their agent gets. Leave out private data.</p>
+<ul id="ideas" class="ideas"></ul></section>
+<div id="entries"></div></div></div>
 <p id="live" class="hidden" role="status"></p>
 <form id="composer" class="composer-box">
 <p id="notice" class="notice" role="alert" hidden></p>
 <p id="not-ready" class="muted ready-note" hidden></p>
-<div class="box"><label class="hidden" for="text">Your task</label><textarea id="text" rows="1" maxlength="4000" placeholder="Describe a task"></textarea>
-<div class="box-row"><label for="lead">Give it to</label><select id="lead"></select>
-<button id="send" class="button primary"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#send"/></svg>Send</button><button id="stop" type="button" class="button danger" hidden><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#stop"/></svg>Stop</button></div></div>
+<div class="box"><label class="hidden" for="text">Your request</label><textarea id="text" rows="1" maxlength="4000" placeholder="Write your request"></textarea>
+<button id="send" class="button primary"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#send"/></svg>Send</button><button id="stop" type="button" class="button danger" hidden><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#stop"/></svg>Stop</button></div>
 </form>
 </main>
-<aside id="output" class="output" aria-label="Output"></aside>
 </body>
 </html>

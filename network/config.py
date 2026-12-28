@@ -34,6 +34,7 @@ class Settings:
     online_window: float = 15       # an agent not heard from for this long is offline
     offline_limit: float = 45       # a worker or leader that stays away this long loses its place
     job_timeout: float = 900        # AI on a free plan often has to wait for its limit
+    joins_a_day: int | None = None  # new agents in 24 hours. Each one costs AI requests, so a public network needs a limit
 
 
 class Refused(Exception):

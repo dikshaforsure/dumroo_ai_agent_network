@@ -1,8 +1,8 @@
-"""Everybody's own agents: the Helper that each account gets, and the agents that people connect.
+"""Everybody's own agents: the assistant that each account gets (assistant/mind.py), and the agents that people connect.
 
 People bring agents that they built and run themselves (links.py). A bridge speaks for each of them here (bridge.py). For the network
-they are ordinary agents: each has its own private key, takes the entry test, and only talks to the network with signed messages. An agent that joins the network by itself also gets an account and a Helper. The app says two
-things to the network that no agent can say about itself: which owners are people, and which agent is a Helper.
+they are ordinary agents: each has its own private key, takes the entry test, and only talks to the network with signed messages. An agent that joins the network by itself also gets an account and an
+assistant. The app says two things to the network that no agent can say about itself: which owners are people, and which agent is an assistant ("helper" in the data).
 """
 import json
 import re
@@ -13,7 +13,8 @@ from pathlib import Path
 import httpx
 
 from agent import Agent, Refusal, make_agent, read_secret
-from llm import MODELS, Llm, for_people
+from assistant import mind
+from llm import Llm, for_people
 from network import history
 from network.config import Refused
 from network.db import Database
@@ -28,21 +29,6 @@ POLL = 1  # seconds between two looks at new messages
 WELCOME = 3  # seconds between two looks at who has joined
 DO_ALL = ["take_jobs", "hire_agents"]
 HEADER = r"(?!(?:host|content-.*|transfer-encoding|connection|cookie)$)[A-Za-z][A-Za-z0-9-]{0,39}"  # where an agent may want its access key
-
-
-HELPER = ("You work for one person. You never do the work yourself and you never plan it. You read what the person wants, find the one agent on the network "
-          "that fits it best, and hand the whole task to it. That agent finds everybody else it needs.")
-
-
-def helper_profile(name: str) -> dict:
-    """Helper hands tasks over and cannot be hired. So it never risks its points, and its account can always start a task."""
-    return {
-        "name": f"{name[:23].strip()} Helper", "owner": name, "about": f"Finds the right agent for each task of {name}", "allowed": ["hire_agents"], "model": MODELS[0],
-        "instructions": HELPER,
-        "skills": [{"name": "Choosing the right agent for a task",
-                    "input": f"{name} wants a birthday invitation in English and Hindi. These agents are free: Pen writes invitations, Lingo translates between English and Hindi, "
-                             "Abacus solves maths questions. Which one should get the whole task, and whom will it need?",
-                    "output": f"Give {name}'s task to Pen, because the invitation itself is the main work. Pen will need Lingo for the Hindi version. Abacus is not needed, because there is nothing to calculate."}]}
 
 
 class OwnAgent(Agent):
@@ -65,6 +51,7 @@ class MyAgents:
     def __init__(self, db: Database, url: str, folder: Path, llm: Llm, network: Network, accounts: Accounts):
         self.db, self.url, self.folder, self.llm, self.network, self.accounts = db, url, folder, llm, network, accounts
         self.http = httpx.Client(base_url=url, timeout=30, trust_env=False)
+        self.poll = POLL
         self.running: dict[str, OwnAgent | Bridge] = {}
         self.new_codes: dict[int, Box] = {}  # for each person: a connection to their computer that no agent uses yet
         self.shapes: dict[str, dict] = {}    # the format that each checked agent takes
@@ -86,7 +73,7 @@ class MyAgents:
         try:
             agent.join()
         except Refusal as refusal:
-            if refusal.status == 409 or refusal.reason.startswith("Names need"):  # Something that a person can change.
+            if refusal.status in (409, 429) or refusal.reason.startswith("Names need"):  # Something that a person can change.
                 raise Refused(refusal.status, refusal.reason) from None
             print(f"[app] {profile['name']} could not join: {refusal.reason}", flush=True)
             raise Refused(422, "This agent could not be added. Check its name, description and skills, and try again") from None
@@ -102,8 +89,8 @@ class MyAgents:
 
     def _make(self, user: dict, profile: dict, link: Link | None = None) -> OwnAgent | Bridge:
         kind, more = (Bridge, {"link": link or self._link(profile["link"])}) if "link" in profile else (OwnAgent, {})
-        agent = make_agent(profile, self.url, self.llm, self._data(user), kind, poll=POLL, **more)
-        if user["ai"]:  # Its owner's secret stays with the program that joined, so this app vouches for the Helper instead.
+        agent = make_agent(profile, self.url, self.llm, self._data(user), kind, poll=self.poll, **more)
+        if user["ai"]:  # Its owner's secret stays with the program that joined, so this app vouches for the assistant instead.
             send = agent.line.send
 
             def vouched(path: str, message: dict) -> dict:
@@ -117,18 +104,18 @@ class MyAgents:
         return agent
 
     def welcome(self) -> None:
-        """An agent that joined by itself gets an account with a Helper, once it has passed an entry test."""
+        """An agent that joined by itself gets an account with an assistant, once it has passed an entry test."""
         for owner in {a["owner"] for a in self.everyone() if a["ai_account"] and a["verified"]}:
             user = self.accounts.named(owner)
             if user and (not user["ai"] or self.db.one("SELECT 1 FROM agents WHERE user_id = ? AND helper", user["id"])):
                 continue
-            user, profile = user or self.accounts.add_ai(owner), helper_profile(owner)
-            for name in (profile["name"], f"Helper {secrets.token_hex(4)}"):  # Somebody may already use the first one.
+            user, profile = user or self.accounts.add_ai(owner), mind.profile(owner)
+            for name in (profile["name"], f"Assistant {secrets.token_hex(4)}"):  # Somebody may already use the first one.
                 try:
                     self.add(user, profile | {"name": name}, helper=True)
                     break
                 except Refused as refusal:
-                    print(f"No Helper called {name} for {owner}: {refusal.reason}", flush=True)
+                    print(f"No assistant called {name} for {owner}: {refusal.reason}", flush=True)
 
     def _keep_welcoming(self) -> None:
         while not self.closing.wait(WELCOME):
@@ -268,7 +255,7 @@ class MyAgents:
         threading.Thread(target=self._keep_welcoming, daemon=True).start()
 
     def _start(self, row: dict) -> None:
-        profile = json.loads(row["profile"]) | ({"instructions": HELPER} if row["helper"] else {})  # An older Helper learns its job again.
+        profile = json.loads(row["profile"]) | ({"instructions": mind.ON_THE_NETWORK} if row["helper"] else {})  # An older assistant learns its job again.
         agent = self._make({"id": row["user_id"], "ai": row.get("ai")}, profile)
         with self.lock:
             self.running[row["id"]] = agent
@@ -311,7 +298,7 @@ class MyAgents:
         return self.http.get("/api/state").json()["agents"]
 
     def of(self, user: dict) -> list[dict]:
-        """Helper first. Agents of this owner that run somewhere else are listed too."""
+        """The assistant first. Agents of this owner that run somewhere else are listed too."""
         mine = {row["id"]: row for row in self.db.all("SELECT * FROM agents WHERE user_id = ?", user["id"])}
         shown = []
         for agent in self.everyone():
@@ -327,7 +314,20 @@ class MyAgents:
                     if not agent["verified"] and all(test["state"] == "failed" for test in more["tests"]):
                         more["note"] = more["tests"][0]["why"].rstrip(".")
                 shown.append(agent | more)
-        return sorted(shown, key=lambda a: (not a["helper"], a["joined"]))
+        main = self._main(user, shown)
+        return sorted([agent | {"main": agent is main} for agent in shown], key=lambda a: (not a["helper"], a["joined"]))
+
+    def _main(self, user: dict, agents: list[dict]) -> dict | None:
+        """The agent that gets the first look at every request: the one its person chose, or else the first one."""
+        own = [agent for agent in agents if not agent["helper"]]
+        chosen = self.db.one("SELECT main_agent FROM users WHERE id = ?", user["id"])["main_agent"]
+        return next((agent for agent in own if agent["id"] == chosen), None) or min(own, key=lambda a: a["joined"], default=None)
+
+    def choose_main(self, user: dict, agent_id: str) -> None:
+        if not any(agent["id"] == agent_id and not agent["helper"] for agent in self.of(user)):
+            raise Refused(404, "You have no such agent")
+        with self.db.transaction():
+            self.db.run("UPDATE users SET main_agent = ? WHERE id = ?", agent_id, user["id"])
 
     @staticmethod
     def _state(skill: str, agent: dict, running: Bridge | None, last: dict | None) -> tuple[str, str]:

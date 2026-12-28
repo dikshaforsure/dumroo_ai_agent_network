@@ -40,6 +40,7 @@ class NewTask(BaseModel):
     owner: str | None = None
     owner_secret: str | None = None
     hand_over: bool = False  # the agent does not lead, it only finds the one that will
+    main_agent: str | None = None  # the id of the owner's agent that it looks at first
 
 
 class Owner(BaseModel):
@@ -107,7 +108,7 @@ def create_app(settings: Settings, judge: Judge) -> FastAPI:
     def start_task(task: NewTask, x_admin_token: str | None = Header(None)):
         if task.owner is None:
             require_admin(x_admin_token)
-        return network.start_task(task.goal, task.leader_id, task.owner, task.owner_secret, task.hand_over)
+        return network.start_task(task.goal, task.leader_id, task.owner, task.owner_secret, task.hand_over, task.main_agent)
 
     @app.post("/api/tasks/{task_id}/view")
     def view_task(task_id: str, owner: Owner):

@@ -70,7 +70,7 @@ class Network:
     def register(self, envelope: dict, vouched: bool = False) -> dict:
         """Open to anyone. The message must be signed by the key it registers.
 
-        `vouched` is only for the app on the same computer, never for a request from outside: it adds a Helper to the account of an
+        `vouched` is only for the app on the same computer, never for a request from outside: it adds an assistant to the account of an
         owner that is already here, and does not know that owner's secret.
         """
         with self.db.transaction():
@@ -101,7 +101,9 @@ class Network:
             self._refuse_copies(name, skills)
             if not (vouched and self.db.one("SELECT 1 FROM owners WHERE name = ? COLLATE NOCASE", owner)):
                 identity.check_owner(self.db, owner, text_field(body, "owner_secret", 200))
-            now = time.time()
+            now, limit = time.time(), self.settings.joins_a_day
+            if limit is not None and self.db.one("SELECT COUNT(*) AS n FROM agents WHERE joined > ?", now - 86400)["n"] >= limit:
+                raise Refused(429, "No more new agents can join today. Try again tomorrow")
             self.db.add("agents", id=envelope["agent_id"], name=name, name_key=name_key, owner=owner, about=about,
                         skills=skills, allowed=allowed, public_key=public_key, joined=now, last_seen=now)
             self.db.event("joined", f"{name} joined the network", f"Owner: {owner}", agent_id=envelope["agent_id"])
@@ -147,12 +149,17 @@ class Network:
 
     # ---- Starting a task -------------------------------------------------------------------------
 
-    def start_task(self, goal: str, leader_id: str, owner: str | None = None, owner_secret: str | None = None, hand_over: bool = False) -> dict:
-        """Called by a person: the network admin, or an owner for their own agent. With `hand_over`, that agent only finds the one that will lead."""
+    def start_task(self, goal: str, leader_id: str, owner: str | None = None, owner_secret: str | None = None, hand_over: bool = False,
+                   main_agent: str | None = None) -> dict:
+        """Called by a person: the network admin, or an owner for their own agent. With `hand_over`, that agent only finds the one that will lead,
+        and `main_agent` is the agent of the same owner that it looks at first."""
         with self.db.transaction():
             goal = text_field({"goal": goal}, "goal", MAX_GOAL)
-            identity.check_readable([leader_id, owner, owner_secret])
+            identity.check_readable([leader_id, owner, owner_secret, main_agent])
             leader = self._agent(leader_id)
+            main = self._agent(main_agent) if main_agent and hand_over else None
+            if main and (main["owner"].lower() != leader["owner"].lower() or main["id"] == leader["id"]):
+                raise Refused(403, "The main agent has to be another agent of the same owner")
             if owner is not None:
                 if owner.lower() != leader["owner"].lower() or not owner_secret:
                     raise Refused(403, "Owners can only give tasks to their own agents")
@@ -169,9 +176,19 @@ class Network:
             task_id = f"T{self.db.one('SELECT COUNT(*) AS n FROM tasks')['n'] + 1}"
             self.db.add("tasks", id=task_id, goal=goal, leader_id=leader["id"], created=time.time())
             self.db.event("task", f"{leader['name']} received a task {'to hand over' if hand_over else 'and leads it'}", "A person gave it this goal", task_id, leader["id"])
-            more = {"first_step": "search"} if hand_over else {"your_tested_skills": json.loads(leader["verified"]), "first_step": "plan"}
+            more = self._first_look(task_id, leader, main) if hand_over else {"your_tested_skills": json.loads(leader["verified"]), "first_step": "plan"}
             self._send("GOAL" if hand_over else "TASK", None, leader, {"task": task_id, "goal": goal} | more, "A new goal", task_id=task_id)
             return {"task_id": task_id}
+
+    def _first_look(self, task_id: str, leader: dict, main: dict | None) -> dict:
+        """The owner's main agent, for the one that has to hand the goal over. If it can't take it now, everybody can read why."""
+        if not main:
+            return {"first_step": "search"}
+        card = discovery.card_of(self.db, main, leader["owner"])
+        if problem := discovery.why_not(self.db, self.settings, main) or ("" if card["can_hire"] else f"needs {MIN_TO_HIRE} points to lead"):
+            self.db.event("search", f"{main['name']}, the main agent, {problem}", "So the whole network is searched", task_id, leader["id"])
+            return {"first_step": "search"}
+        return {"main_agent": card, "first_step": "look at main_agent"}
 
     def owners_task(self, task_id: str, owner: str, owner_secret: str) -> dict:
         """A task, for the person whose agent leads it. Everyone else hears the same answer as for a task that does not exist."""

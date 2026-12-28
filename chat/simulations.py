@@ -13,9 +13,9 @@ WHY = {"BLOCKED": "How the network saved itself", "GOT THROUGH": "Why it got thr
 
 
 class Simulations:
-    def __init__(self, db: Database):
-        self.lock = threading.Lock()
-        self.runs = AttackRuns(db)
+    def __init__(self, db: Database, a_day: int | None = None):
+        self.lock, self.a_day = threading.Lock(), a_day
+        self.runs = AttackRuns(db) if a_day is None else AttackRuns(db, 2)  # A free server has little memory.
 
     def state(self, user: dict) -> dict:
         found = self.runs.state(user["id"])
@@ -26,6 +26,8 @@ class Simulations:
         with self.lock:
             if self.runs.running() >= AT_ONCE:
                 raise Refused(429, "Too many attacks are running. Try again when one has finished")
+            if self.a_day is not None and self.runs.since(time.time() - 86400) >= self.a_day:
+                raise Refused(429, "No more attacks can run on this public page today, because each one uses a lot of AI. You can run them on your own computer, see the README")
             self.runs.start(name, user["id"])
 
     def reset(self, user: dict) -> None:

@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0e3a40">
+<meta name="theme-color" content="#ffffff">
 <title>Agent - Agent network</title>
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<script src="/static/theme.js"></script>
 <link rel="stylesheet" href="/static/style.css">
 <script src="/static/common.js" defer></script>
 <script src="/static/app.js" defer></script>
@@ -13,9 +14,10 @@
 <body class="loading" data-page="agent">
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
-<a class="brand" href="/"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#logo"/></svg>Agent network</a>
-<nav aria-label="Main"><a href="/">Chats</a><a href="/my-agents">My agents</a><a href="/agents">Network</a><a href="/attacks">Simulate attacks</a></nav>
+<a class="brand" href="/agents"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#logo"/></svg>Agent network</a>
+<nav aria-label="Main"><a href="/agents">Agents</a><a href="/my-agents">My agents</a><a href="/attacks">Simulate attacks</a></nav>
 <div id="account" class="account"></div>
+<button id="theme" class="button square theme" type="button" aria-label="Change the theme"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#moon"/></svg></button>
 </header>
 <main id="main">
 <p id="ai" class="banner" role="status" hidden></p>

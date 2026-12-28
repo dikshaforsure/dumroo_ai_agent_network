@@ -1,0 +1,24 @@
+# The network and the assistant as one free web service on Render: New > Blueprint > this repository.
+# Render asks for the values marked "sync: false". They are never stored in the repository.
+# The example agents run in a service of their own, see "Agents on a server" in the README.
+services:
+  - type: web
+    name: dumroo-agent-network
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python run.py --with-agents
+    healthCheckPath: /api/guide
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.3
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: AGENT_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: NVIDIA_API_KEY
+        sync: false

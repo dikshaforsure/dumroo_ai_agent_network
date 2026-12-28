@@ -9,9 +9,11 @@ from conftest import World, on_a_port
 
 from chat import chats, credits, links, my_agents, simulations
 from chat.routes import PersonalApp
+from chat.simulations import Simulations
 from llm import NO_KEY, NoAnswer
 from network import attack_runs
 from network.config import Refused
+from network.db import Database
 
 
 class AppAi:
@@ -45,14 +47,17 @@ class AppAi:
             self.seen.append(messages)
             self.hold_reading.wait(10)
             if last == "Hi":
-                return {"name": "reply", "arguments": {"text": "Hello! What shall we make?"}}
-            return {"name": "start_task", "arguments": {"goal": f"Goal: {last}", "use_last_result": "harder" in last}}
+                return {"name": "reply", "arguments": {"kind": "greeting", "text": "Hello! What shall we make?"}}
+            return {"name": "pass_on", "arguments": {"goal": f"Goal: {last}", "use_last_result": "harder" in last}}
         name, arguments = self.lead_or_work(json.loads(last), messages)
         return {"name": name, "arguments": {"why": "Best fit"} | arguments}
 
     def lead_or_work(self, now, talk):
         first = json.loads(talk[1]["content"])
-        if first["type"] == "GOAL":  # Helper
+        if first["type"] == "GOAL":  # The assistant
+            main = first.get("main_agent")
+            if now == first and main and "Painting pictures" in main["tested_skills"]:
+                return "hand_over", {"id": first["task"], "to": main["name"]}
             if "agents" in now:
                 self.asked.append([a["name"] for a in now["agents"]])
                 return ("hand_over", {"id": first["task"], "to": now["agents"][0]["name"]}) if now["agents"] else ("give_up", {"id": first["task"], "why": "Nobody can do this"})
@@ -97,7 +102,7 @@ class Person:
 
     def sign_up(self):
         self.post("/api/signup", username=self.name, password=self.password)
-        until(lambda: self.agent("Helper")["points"] == 20)
+        until(lambda: self.agent("Assistant")["points"] == 20)
         self.world = world_of[self.http.base_url.port]
         return self
 
@@ -133,8 +138,8 @@ class Person:
         until(lambda: self.agent(name)["points"] == 20 if passes else self.agent(name)["tests"][0]["state"] == "failed")
         return agent
 
-    def send(self, text="Paint a cat", lead="Helper", chat=None, status=200):
-        return self.post("/api/chats", status, text=text, lead=self.agent(lead)["id"], chat=chat).get("chat")
+    def send(self, text="Paint a cat", chat=None):
+        return self.post("/api/chats", text=text, chat=chat)["chat"]
 
     def last(self, chat):
         return self.get(f"/api/chats/{chat}")["entries"][-1]
@@ -229,7 +234,7 @@ def test_pages_need_a_login(app):
         assert asha.http.get(path).headers["location"] == "/login"
     for path in ("/api/me", "/api/chats/1", "/api/usage", "/api/owner-code", "/api/simulations", "/api/simulations/report", "/api/simulations/runs/1"):
         asha.get(path, 401)
-    asha.post("/api/chats", 401, text="Hi", lead="x")
+    asha.post("/api/chats", 401, text="Hi")
     assert asha.http.get("/login").status_code == 200
     asha.sign_up()
     assert asha.http.get("/login").headers["location"] == "/" and asha.http.get("/").status_code == 200
@@ -242,9 +247,10 @@ def test_a_person_without_agents_gets_a_finished_result(two):
     chat = asha.send()
     done = asha.ends(chat)
     assert done["status"] == "done" and done["result"] == "[good] Finished work" and done["verdict"]["score"] == 5
-    assert [(a["name"], a["role"], a["mine"], a["doing"]) for a in done["team"]] == [("Helper", "handed the task over", True, "Finished"), ("Painter", "leads the task", False, "Work accepted")]
+    assert [(a["name"], a["role"], a["mine"], a["doing"]) for a in done["team"]] == [("Assistant", "handed the task over", True, "Finished"), ("Painter", "leads the task", False, "Work accepted")]
+    assert done["says"] == "Painter led this. The judge gave the result 5 of 5."
     assert done["parts"] == [{"part": "Do the work", "by": "Painter", "work": "[good] Finished work"}]
-    assert any(step["text"] == "Helper handed the task to Painter (20 points)" and step["reason"] == "Best fit" for step in done["steps"])
+    assert any(step["text"] == "Assistant handed the task to Painter (20 points)" and step["reason"] == "Best fit" for step in done["steps"])
     assert done["used"]["total"] == 8 and asha.left == 92 and ravi.left == 100
     assert ravi.agent("Painter")["points"] == 23  # Its owner earned trust, not credits.
     assert asha.get("/api/me")["chats"][0] | {"updated": 0} == {"id": chat, "title": "Paint a cat", "updated": 0, "working": 0}
@@ -257,9 +263,9 @@ def test_nobody_reaches_what_belongs_to_someone_else(two):
     asha.ends(chat)
     ravi.get(f"/api/chats/{chat}", 404)
     ravi.post(f"/api/chats/{chat}/stop", 404)
-    ravi.post("/api/chats", 404, text="Hi", lead=ravi.agent("Helper")["id"], chat=chat)
-    ravi.post("/api/chats", 404, text="Hi", lead=asha.agent("Helper")["id"])
-    asha.post(f"/api/my-agents/{ravi.agent('Painter')['id']}/pause", 404, paused=True)
+    ravi.post("/api/chats", 404, text="Hi", chat=chat)
+    for action in ("pause", "main"):
+        asha.post(f"/api/my-agents/{ravi.agent('Painter')['id']}/{action}", 404, paused=True)
     assert ravi.get("/api/me")["chats"] == [] and ravi.get("/api/usage")["entries"] == []
     assert "owner_secret" not in asha.http.get(f"/api/chats/{chat}").text
 
@@ -282,21 +288,46 @@ def test_a_follow_up_carries_the_last_result(two):
     assert "Paint a cat" in str(app.mind.seen[-1]) and len(asha.get(f"/api/chats/{chat}")["entries"]) == 2
 
 
-def test_own_agents_come_first_and_can_lead(two):
+def test_the_main_agent_gets_the_first_look_and_hires_others(two):
     app, asha, ravi = two
     asha.add("Artist")
-    asha.ends(asha.send())
-    assert app.mind.asked[-1][0] == "Artist"
     app.mind.outside = lambda name, body: {"hire": {"skill": "painting pictures", "request": "Paint a tail"}} if name == "Artist" and "Work from" not in body["request"] else {"answer": "[good] Finished work"}
-    done = asha.ends(asha.send(lead="Artist"))  # It leads, so it hires Ravi's.
+    done = asha.ends(asha.send())  # It leads, so it hires Ravi's.
     assert [(p["part"], p["by"]) for p in done["parts"]] == [("1. painting pictures: Paint a tail", "Painter"), ("Complete the work", "Artist")]
-    assert [a["name"] for a in done["team"]] == ["Artist", "Painter"] and done["status"] == "done"
+    assert [(a["name"], a["role"]) for a in done["team"]] == [("Assistant", "handed the task over"), ("Artist", "leads the task"), ("Painter", "")]
+    assert done["status"] == "done" and done["says"] == "Your agent Artist led this, with help from Painter. The judge gave the result 5 of 5."
+    assert not any("Assistant searched" in step["text"] for step in done["steps"])  # Nobody else was considered.
     assert asha.agent("Artist")["points"] == 20  # Work for the same owner earns no points.
+
+
+def test_a_main_agent_that_does_not_fit_is_not_asked_to_try(two):
+    app, asha, ravi = two
+    asha.add("Poet", skill="Writing poems")
+    done = asha.ends(asha.send())
+    assert [a["name"] for a in done["team"]] == ["Assistant", "Painter"] and any("Assistant searched" in step["text"] for step in done["steps"])
+    assert asha.agent("Poet")["points"] == 20 and asha.agent("Poet")["main"]
+
+
+def test_choosing_the_main_agent(two):
+    app, asha, ravi = two
+    assert not any(agent["main"] for agent in asha.get("/api/me")["agents"])  # The assistant never is.
+    asha.add("Artist")
+    second = asha.add("Second")
+    main = lambda: [agent["name"] for agent in asha.get("/api/me")["agents"] if agent["main"]]  # noqa: E731
+    assert main() == ["Artist"]  # The first one, until its person chooses.
+    asha.post(f"/api/my-agents/{second}/main")
+    assert main() == ["Second"] and asha.ends(asha.send())["team"][1]["name"] == "Second"
+    asha.post(f"/api/my-agents/{asha.agent('Assistant')['id']}/main", 404)
+    asha.post(f"/api/my-agents/{second}/pause", paused=True)
+    app.db.run("UPDATE agents SET last_seen = 0 WHERE id = ?", second)
+    done = asha.ends(asha.send())
+    assert done["status"] == "done" and done["team"][1]["name"] == "Artist"  # Found by the search, where own agents come first.
+    assert any(step["text"] == "Second, the main agent, is offline" for step in done["steps"])
 
 
 # ---- Stopping, waiting and failing -------------------------------------------------------------------
 
-def test_stop_while_helper_is_still_reading(two):
+def test_stop_while_the_assistant_is_still_reading(two):
     app, asha, _ = two
     app.mind.hold_reading.clear()
     chat = asha.send()
@@ -312,11 +343,12 @@ def test_stop_while_a_hired_agent_works(two):
     chat = asha.send()
     until(lambda: len(asha.last(chat)["team"]) == 2)
     assert asha.last(chat)["team"][0]["doing"] == "Waiting for Painter" and asha.get("/api/me")["chats"][0]["working"]
-    assert "still working" in asha.post("/api/chats", 409, text="More", lead=asha.agent("Helper")["id"], chat=chat)["error"]
-    assert "busy" in asha.post("/api/chats", 409, text="Another", lead=asha.agent("Helper")["id"])["error"]
+    assert "still working" in asha.post("/api/chats", 409, text="More", chat=chat)["error"]
+    assert "busy" in asha.post("/api/chats", 409, text="Another")["error"]
     assert "working" in ravi.post(f"/api/my-agents/{ravi.agent('Painter')['id']}/pause", 409, paused=True)["error"]
     asha.post(f"/api/chats/{chat}/stop")
     ended = asha.ends(chat)
+    assert ended["says"] == "This was not finished. You stopped it."
     assert ended["status"] == "stopped" and ended["team"][1]["doing"] == "Stopped" and ended["used"]["total"] == 5
     app.mind.hold_work.set()
     until(lambda: not ravi.agent("Painter")["busy"])
@@ -328,7 +360,7 @@ def test_stop_while_a_hired_agent_works(two):
 def test_without_ai_nothing_starts_and_the_reason_is_shown(two):
     app, asha, _ = two
     app.ai.reason = "The AI has used up its free limit"
-    assert "not available right now" in asha.post("/api/chats", 503, text="Paint", lead=asha.agent("Helper")["id"])["error"]
+    assert "not available right now" in asha.post("/api/chats", 503, text="Paint")["error"]
     assert asha.get("/api/me")["ai"] == "The AI is not available right now. Please try again later" and asha.get("/api/me")["chats"] == []
 
 
@@ -419,7 +451,7 @@ def test_an_agent_with_its_own_format_asks_for_help_in_its_own_words(two):
         return {"choices": [{"message": {"role": "assistant", "content": "[good] Finished work"}}]}
     app.mind.outside = artist
     app.mind.meaning = lambda text: {"kind": "needs_help", "skill": "painting pictures", "request": "Paint a tail"} if "somebody who paints" in text else {"kind": "work", "skill": "", "request": ""}
-    done = asha.ends(asha.send(lead="Artist"))
+    done = asha.ends(asha.send())
     assert done["status"] == "done" and [p["by"] for p in done["parts"]] == ["Painter", "Artist"]
 
 
@@ -443,7 +475,6 @@ def test_a_skill_that_does_not_match_is_tested_again_only_when_the_owner_asks(ap
     agent = asha.add("Odd", passes=False)
     shown = asha.agent("Odd")
     assert shown["tests"] == [{"skill": "Painting pictures", "state": "failed", "why": "A mistake"}] and shown["verified"] == [] and shown["points"] == 0
-    assert "20 points" in asha.post("/api/chats", 409, text="Paint", lead=agent)["error"]
     tests = lambda: app.db.one("SELECT COUNT(*) AS n FROM jobs WHERE worker_id = ?", agent)["n"]  # noqa: E731
     time.sleep(0.3)
     assert tests() == 1
@@ -603,14 +634,14 @@ def test_an_agent_is_offline_without_its_connector(two, monkeypatch):
     until(lambda: ravi.agent("Painter")["online"])
     app.closed.set()
     until(lambda: not ravi.agent("Painter")["online"])
-    assert asha.agent("Helper")["online"]
+    assert asha.agent("Assistant")["online"]
     assert "not running" in ravi.post("/api/my-agents/check", 409, link={"where": "home"}, agent=ravi.agent("Painter")["id"])["error"]
 
 
 def test_pausing_an_agent(app, monkeypatch):
     asha = Person(app, "Asha").sign_up()
     agent = asha.add("Artist")
-    asha.post(f"/api/my-agents/{asha.agent('Helper')['id']}/pause", 404, paused=True)  # Helper is always there.
+    asha.post(f"/api/my-agents/{asha.agent('Assistant')['id']}/pause", 404, paused=True)  # The assistant is always there.
     code = asha.agent("Artist")["link"]["code"]
     asha.post(f"/api/my-agents/{agent}/pause", paused=True)
     assert asha.agent("Artist")["paused"] and agent not in app.personal.agents.running
@@ -629,28 +660,28 @@ def test_an_outside_agent_joins_an_account_with_its_code(app):
     asha = Person(app, "Asha").sign_up()
     code = asha.get("/api/owner-code")
     assert code["owner"] == "Asha" and code["network"] == app.url
-    assert app.member("Fake", owner="Meera") and asha.agent("Helper")
+    assert app.member("Fake", owner="Meera") and asha.agent("Assistant")
     outside = app.member("Outside", owner="Asha", owner_secret=code["code"])
     assert outside.points == 20 and asha.agent("Outside")["elsewhere"]
     from conftest import Member
     assert Member(app, "Thief", owner="Asha").join().status_code == 403  # Without the code nobody gets into her account.
 
 
-def test_an_agent_that_joins_by_itself_gets_an_ai_account_with_a_helper(two):
+def test_an_agent_that_joins_by_itself_gets_an_ai_account_with_an_assistant(two):
     app, asha, ravi = two
     lone = app.member("Lone", owner="Night Works", person=True, helper=True, ai_account=False)  # It cannot say about itself that a person added it.
     app.member("Untested", owner="Nobody Yet", test=None)
     app.personal.agents.welcome()
     app.personal.agents.welcome()  # Once is enough.
     public = lambda name: next(a for a in asha.get("/api/state")["agents"] if a["name"] == name)  # noqa: E731
-    until(lambda: public("Night Works Helper")["points"] == 20)
+    until(lambda: public("Night Works Assistant")["points"] == 20)
     seen = {a["name"]: (a["owner"], a["ai_account"], a["helper"]) for a in asha.get("/api/state")["agents"]}
-    assert seen == {"Asha Helper": ("Asha", False, True), "Ravi Helper": ("Ravi", False, True), "Painter": ("Ravi", False, False), "Lone": ("Night Works", True, False),
-                    "Night Works Helper": ("Night Works", True, True), "Untested": ("Nobody Yet", True, False)}
+    assert seen == {"Asha Assistant": ("Asha", False, True), "Ravi Assistant": ("Ravi", False, True), "Painter": ("Ravi", False, False), "Lone": ("Night Works", True, False),
+                    "Night Works Assistant": ("Night Works", True, True), "Untested": ("Nobody Yet", True, False)}
     helper, = httpx.get(f"{app.url}/api/agents/{lone.id}", trust_env=False).json()["account"]
-    assert helper["name"] == "Night Works Helper"
+    assert helper["name"] == "Night Works Assistant"
 
-    # Nobody can log in to that account or sign up with its name, but its owner's secret still commands its Helper.
+    # Nobody can log in to that account or sign up with its name, but its owner's secret still commands its assistant.
     stranger = Person(app, "Night")
     for password in ("", "long enough"):
         stranger.post("/api/login", 401, username="Night Works", password=password)
@@ -661,19 +692,19 @@ def test_an_agent_that_joins_by_itself_gets_an_ai_account_with_a_helper(two):
 
 
 def test_an_ai_account_is_complete_even_if_its_names_are_taken_or_the_app_was_closed(app):
-    app.member("Nightly Helper", owner="Somebody")
+    app.member("Nightly Assistant", owner="Somebody")
     app.member("Lone", owner="Nightly")
-    app.personal.accounts.add_ai("Nightly")  # The app was closed before the Helper was there.
+    app.personal.accounts.add_ai("Nightly")  # The app was closed before the assistant was there.
     app.personal.agents.welcome()
     rows = app.personal.db.all("SELECT a.profile FROM agents a JOIN users u ON u.id = a.user_id WHERE u.name = 'Nightly' AND a.helper")
-    assert len(rows) == 1 and json.loads(rows[0]["profile"])["name"].startswith("Helper ")
+    assert len(rows) == 1 and json.loads(rows[0]["profile"])["name"].startswith("Assistant ")
     assert Person(app, "Nightly").post("/api/signup", 409, username="Nightly", password="long enough")
 
 
 def test_errors_for_people_are_plain(app):
     asha = Person(app, "Asha").sign_up()
     plain = "Something is missing or too long. Check what you typed and try again"
-    assert asha.post("/api/chats", 422, text="x" * 5000, lead="x")["error"] == asha.post("/api/my-agents", 422, name="A")["error"] == asha.post("/api/login", 422)["error"] == plain
+    assert asha.post("/api/chats", 422, text="x" * 5000)["error"] == asha.post("/api/my-agents", 422, name="A")["error"] == asha.post("/api/login", 422)["error"] == plain
     skills = [{"name": skill, "does": "a"} for skill in ("Painting", "painting")]
     assert "could not be added" in asha.post("/api/my-agents", 422, name="Pia", about="   ", skills=skills, link=asha.connect("Pia"))["error"]
 
@@ -724,3 +755,47 @@ def test_two_uses_at_once_are_both_counted(entry):
     [t.start() for t in threads]
     [t.join() for t in threads]
     assert credits.state(db, 1)["left"] == 50
+
+
+# ---- At a public address -----------------------------------------------------------------------------
+
+def test_a_public_address_is_shown_and_protected(tmp_path, monkeypatch):
+    monkeypatch.setattr(attack_runs, "run_script", lambda *_: REPORT)
+    world = World(tmp_path, joins_a_day=1)
+
+    def prepare(world):
+        world.personal = PersonalApp(world.app, world.url, tmp_path, AppAi(), "https://agents.example", 1)
+    with on_a_port(world, prepare):
+        login = {"username": "Asha", "password": "long enough"}
+        first = httpx.post(f"{world.url}/api/signup", json=login, trust_env=False)
+        assert "secure" in first.headers["set-cookie"].lower()
+        full = httpx.post(f"{world.url}/api/signup", json=login | {"username": "Ravi"}, trust_env=False)
+        assert full.status_code == 429 and "new accounts" in full.json()["error"] and not world.personal.accounts.named("Ravi")
+        session = {"Cookie": f"session={first.cookies['session']}"}
+        assert httpx.get(f"{world.url}/api/owner-code", headers=session, trust_env=False).json()["network"] == "https://agents.example"
+        start = lambda: httpx.post(f"{world.url}/api/simulations/bad_work", headers=session, json={}, trust_env=False)  # noqa: E731
+        assert start().status_code == 200
+        until(lambda: not world.personal.simulations.runs.running())
+        assert start().status_code == 429 and "public page" in start().json()["error"]
+        world.personal.close()
+
+
+def test_attacks_on_a_small_server_wait_for_each_other(tmp_path, monkeypatch):
+    at_once, most, lock = [], [], threading.Lock()
+
+    def slow(*script):
+        with lock:
+            at_once.append(script)
+            most.append(len(at_once))
+        time.sleep(0.2)
+        with lock:
+            at_once.remove(script)
+        return REPORT
+    monkeypatch.setattr(attack_runs, "run_script", slow)
+    db = Database(str(tmp_path / "app.db"))
+    simulations = Simulations(db, 12)
+    for name in attack_runs.ATTACKS:
+        simulations.start({"id": 1}, name)
+    until(lambda: not simulations.runs.running())
+    assert len(most) == 6 and max(most) == 2
+    db.close()

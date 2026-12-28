@@ -34,8 +34,9 @@ ADMIN = 0  # stands for the admin. Everyone else has the number of their account
 class AttackRuns:
     """Every run is stored, also one that got through or had no result. Nothing here can change or delete a finished run."""
 
-    def __init__(self, db: Database):
-        self.db = db
+    def __init__(self, db: Database, at_once: int = 6):
+        """More than `at_once` attacks wait for each other, because each one is a program of its own and needs memory."""
+        self.db, self.places = db, threading.Semaphore(at_once)
         with db.transaction():
             db.run(STORE)
             db.run("UPDATE attack_runs SET failure = ?, finished = started WHERE finished IS NULL", CUT_OFF)
@@ -62,6 +63,9 @@ class AttackRuns:
     def running(self) -> int:
         return self.db.one("SELECT COUNT(*) AS n FROM attack_runs WHERE finished IS NULL")["n"]
 
+    def since(self, start: float) -> int:
+        return self.db.one("SELECT COUNT(*) AS n FROM attack_runs WHERE started > ?", start)["n"]
+
     def reset(self, person: int = ADMIN) -> None:
         """Clear the page for a new demo. The history stays. Points need no reset, because every attack starts with a new network."""
         with self.db.transaction():
@@ -80,7 +84,8 @@ class AttackRuns:
     def _run(self, run: int, name: str) -> None:
         report, failure = None, ""
         try:
-            report = json.dumps(run_script(*ATTACKS[name]))
+            with self.places:
+                report = json.dumps(run_script(*ATTACKS[name]))
         except subprocess.TimeoutExpired:
             failure = "The attack took too long. The AI is probably over its limit"
         except Exception as error:  # noqa: BLE001 - whatever went wrong, the page must say so

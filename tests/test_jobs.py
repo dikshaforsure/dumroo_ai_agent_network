@@ -6,6 +6,9 @@ import time
 import pytest
 from conftest import World
 
+from network import trust
+from network.config import Refused
+
 
 def test_entry_test_gives_the_first_points_once(world):
     member = world.member("Solver", skills=[{"name": "A", "input": "a", "output": "1"}, {"name": "B", "input": "b", "output": "2"}])
@@ -415,3 +418,32 @@ def test_fitting_agents_of_the_same_owner_come_first(world):
     assert [(a["name"], a["same_owner"]) for a in found[:2]] == [("Mine", True), ("Star", False)]
     singer = world.member("Singer", skills=[{"name": "Singing songs", "input": "C", "output": "Singer"}])
     assert boss.ok("search", need="singing songs")["agents"][0]["name"] == singer.name  # Fit still counts.
+
+
+# ---- The owner's main agent ------------------------------------------------------------------------------
+
+def test_the_main_agent_is_shown_first_only_if_it_can_take_the_goal(world):
+    boss, mine, other = world.member("Boss", owner="Asha"), world.member("Mine", owner="Asha"), world.member("Other")
+
+    def goal(main, **more):
+        boss.act("inbox")
+        task = world.network.start_task("Make something", boss.id, main_agent=main, **({"hand_over": True} | more))["task_id"]
+        message = boss.wait("GOAL", "TASK")
+        world.network._end_task(world.db.one("SELECT * FROM tasks WHERE id = ?", task), "stopped", "Enough")
+        return message, [e["text"] for e in world.db.all("SELECT text FROM events WHERE task_id = ? AND kind = 'search'", task)]
+
+    mine.act("inbox")
+    message, said = goal(mine.id)
+    assert message["first_step"] == "look at main_agent" and said == []
+    assert message["main_agent"] == {"name": "Mine", "owner": "Asha", "tested_skills": ["Mine skill"], "points": 20, "jobs_done": 0, "can_hire": True, "same_owner": True}
+    assert "about" not in message["main_agent"]  # Its own words don't count here either.
+    assert goal(None)[0]["first_step"] == "search" and "main_agent" not in goal(mine.id, hand_over=False)[0]
+    trust.change(world.db, mine.id, -5, "test", "Made up")
+    assert goal(mine.id)[1] == ["Mine, the main agent, needs 20 points to lead"]
+    for change, reason in (("last_seen = 0", "is offline"), ("status = 'stopped'", "is stopped")):
+        world.db.run(f"UPDATE agents SET {change} WHERE id = ?", mine.id)
+        message, said = goal(mine.id)
+        assert message["first_step"] == "search" and "main_agent" not in message and said == [f"Mine, the main agent, {reason}"]
+    for wrong in (other.id, boss.id):
+        with pytest.raises(Refused, match="same owner"):
+            goal(wrong)

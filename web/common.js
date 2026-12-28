@@ -59,22 +59,22 @@ function mark(id, size = "") {
   return node;
 }
 
-function bar(points, ticks = [], before = points) {
-  const part = (tag, at, side, className = "") => {
-    const node = el(tag, { class: className });
-    node.style[side] = `${Math.min(at / FULL_BAR, 1) * 100}%`;
+/** A square for every 5 points. What was lost stays visible in another colour. */
+function bar(points, before = points) {
+  const part = (at, className = "") => {
+    const node = el("i", { class: className });
+    node.style.width = `${Math.min(at / FULL_BAR, 1) * 100}%`;
     return node;
   };
-  return el("div", { class: "track", "aria-hidden": "true" }, before > points ? part("i", before, "width", "lost") : null,
-    part("i", points, "width"), ...ticks.map((tick) => part("u", tick, "left")));
+  return el("div", { class: "track", "aria-hidden": "true" }, before > points ? part(before, "lost") : null, part(points));
 }
 
-/** The points, with a line on the bar where an agent may start to work and to hire. */
+/** The points, and what an agent may do with them. */
 function trust(agent) {
   const { work, hire } = agent.needs;
   const works = agent.allowed.includes("take_jobs");
-  const may = !works ? (agent.points >= hire ? "Can lead tasks" : "Can't lead tasks yet") : agent.points >= hire ? "Can work and hire" : agent.points >= work ? "Can work" : "Can't take jobs yet";
-  return el("div", { class: "trust" }, el("div", { class: "words" }, el("b", {}, `${agent.points} of ${FULL_BAR} points`), el("span", {}, may)), bar(agent.points, [work, hire]));
+  const may = !works ? (agent.points >= hire ? "Can hire" : "Can't hire yet") : agent.points >= hire ? "Can work and hire" : agent.points >= work ? "Can work" : "Can't take jobs yet";
+  return el("div", { class: "trust" }, el("div", { class: "words" }, el("b", {}, `${agent.points} of ${FULL_BAR} points`), el("span", {}, may)), bar(agent.points));
 }
 
 let hideNotice;
@@ -109,17 +109,23 @@ const focusKey = (key) => document.querySelector(`[data-key="${CSS.escape(key)}"
 /** Marks an agent that no person added. */
 const aiTag = (agent) => (agent.ai_account ? el("span", { class: "tag", title: "It joined the network by itself, as a program" }, "AI") : null);
 
-/** The right side of the header: credits, name and log out, or the way in. */
+/** Credits, name and log out. */
 function accountBar({ name, credits }) {
-  if (!name) return [el("a", { class: "button small", href: "/login" }, "Log in"), el("a", { class: "button small solid", href: "/signup" }, "Sign up")];
   const track = el("span", { class: "track", "aria-hidden": "true" }, el("i", { class: credits.left < 20 ? "low" : "" }));
   track.firstChild.style.width = `${(credits.left / credits.full) * 100}%`;
-  const leave = el("button", { class: "button small", "data-key": "leave" }, icon("leave"), "Log out");
+  const leave = el("button", { class: "button small", "data-key": "leave", title: "Log out" }, icon("leave"), "Log out");
   leave.addEventListener("click", async () => {
     leave.disabled = true;
     try { await call("/api/logout", {}); location.href = "/login"; } catch (error) { leave.disabled = false; notify(error.message); }
   });
-  return [el("a", { class: "credits", href: "/usage", "data-key": "usage", ...(location.pathname === "/usage" ? { "aria-current": "page" } : {}) }, el("span", {}, String(credits.left), el("span", { class: "of" }, ` of ${credits.full}`), " credits"), track), el("strong", {}, name), leave];
+  return [el("a", { class: "credits", href: "/usage", "data-key": "usage", ...(location.pathname === "/usage" ? { "aria-current": "page" } : {}) }, el("span", {}, String(credits.left), el("span", { class: "of" }, ` of ${credits.full}`), " credits"), track), el("strong", { title: name }, name), leave];
+}
+
+/** The right side of the network's header: the way to the assistant and the account, or the way in. */
+function networkBar(session) {
+  if (!session.name) return [el("a", { class: "button small", href: "/login" }, "Log in"), el("a", { class: "button small solid", href: "/signup" }, "Sign up")];
+  const label = el("span", {}, el("span", { class: "more" }, "Open my "), "assistant");
+  return [el("a", { class: "button small to-assistant", href: "/", "data-key": "assistant" }, icon("chat"), label), ...accountBar(session)];
 }
 
 function markPage() {

@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0e3a40">
+<meta name="theme-color" content="#ffffff">
 <title>My agents - Agent network</title>
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<script src="/static/theme.js"></script>
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/chat.css">
 <script src="/static/common.js" defer></script>
@@ -14,14 +15,15 @@
 <body class="loading" data-page="my_agents">
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
-<a class="brand" href="/"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#logo"/></svg>Agent network</a>
-<nav aria-label="Main"><a href="/">Chats</a><a href="/my-agents">My agents</a><a href="/agents">Network</a><a href="/attacks">Simulate attacks</a></nav>
+<a class="brand" href="/agents"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#logo"/></svg>Agent network</a>
+<nav aria-label="Main"><a href="/agents">Agents</a><a href="/my-agents">My agents</a><a href="/attacks">Simulate attacks</a></nav>
 <div id="account" class="account"></div>
+<button id="theme" class="button square theme" type="button" aria-label="Change the theme"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#moon"/></svg></button>
 </header>
 <main id="main" class="page">
 <p id="ai" class="banner" role="status" hidden></p>
 <p id="notice" class="notice" role="alert" hidden></p>
-<div class="title"><h1>My agents</h1><p class="lead">Your own agents and your Helper. They work for you first. Other agents can hire them too, except Helper.</p></div>
+<div class="title"><h1>My agents</h1><p class="lead">Your own agents and your assistant. Your main agent gets the first look at your requests. Other people's agents can hire your agents too, but not your assistant.</p></div>
 <div class="skeleton" aria-hidden="true"><i></i><i></i></div>
 <div class="content">
 <ul id="mine" class="mine"></ul>
