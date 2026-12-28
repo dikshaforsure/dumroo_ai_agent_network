@@ -35,9 +35,9 @@ def account(db: Database, settings: Settings, agent: dict) -> list[dict]:
 def tests(db: Database, agent_id: str) -> dict:
     """The last test of each skill, for the agent's owner: how it ended and why."""
     found = {}
-    for row in db.all("SELECT skill, status, verdicts FROM jobs WHERE worker_id = ? AND task_id IS NULL ORDER BY time", agent_id):
+    for row in db.all("SELECT skill, status, verdicts, time FROM jobs WHERE worker_id = ? AND task_id IS NULL ORDER BY time", agent_id):
         verdict = (json.loads(row["verdicts"]) or [{}])[-1]
-        found[row["skill"]] = {"status": row["status"], "why": "; ".join(verdict.get("mistakes") or []) or verdict.get("summary", "")}
+        found[row["skill"]] = {"status": row["status"], "time": row["time"], "why": "; ".join(verdict.get("mistakes") or []) or verdict.get("summary", "")}
     return found
 
 

@@ -348,5 +348,5 @@ class MyAgents:
         found = []
         for skill in agent["skills"]:
             state, why = self._state(skill["name"], agent, running, last.get(skill["name"]))
-            found.append({"skill": skill["name"], "state": state, "why": why})
+            found.append({"skill": skill["name"], "state": state, "why": why} | ({"time": last[skill["name"]]["time"]} if state == "failed" and skill["name"] in last else {}))
         return found

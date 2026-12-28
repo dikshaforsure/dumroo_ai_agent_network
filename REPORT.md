@@ -70,7 +70,7 @@ There are no saved AI answers. If the AI is down, the app says so, and an attack
 
 ### Used for
 
-Claude Code planned, wrote and tested the code, and drafted the documents. There are 375 automated tests. The agents and the judge run on Groq, Gemini or NVIDIA.
+Claude Code planned, wrote and tested the code, and drafted the documents. There are 376 automated tests. The agents and the judge run on Groq, Gemini or NVIDIA.
 
 ### What it got wrong
 

@@ -224,14 +224,23 @@ def show(entry: dict, user: dict) -> dict:
         parts.append({"part": part["part"], "by": name(good["worker"] if good else planner if part["by"] == "me" else ""), "work": part.get("work") or (good["work"] if good else "")})
     outcome = "You stopped it" if view["status"] == "stopped" and "gave the task" in view["outcome"] else for_people(view["outcome"] or "")
     return shown | {"team": team, "steps": sorted(steps, key=lambda step: step["time"]), "parts": parts, "result": view["result"] if not working else "",
-                    "outcome": outcome, "says": "" if working else closing_words(view["status"], outcome, team), "verdict": view["verdicts"][-1] if view["verdicts"] and not working else None}
+                    "outcome": outcome, "says": "" if working else closing_words(view["status"], outcome, team, main_agent_problem(view["events"]) if view["status"] == "failed" and not leading else ""), "verdict": view["verdicts"][-1] if view["verdicts"] and not working else None}
 
 
-def closing_words(status: str, outcome: str, team: list[dict]) -> str:
+def main_agent_problem(events: list[dict]) -> str:
+    """Why the person's main agent could not take the task, or an empty text. Without this, they would think that it was overlooked."""
+    said = next((event["text"] for event in events if ", the main agent, " in event["text"]), "")
+    if not said:
+        return ""
+    advice = " Select Test again under My agents." if said.endswith("has not passed an entry test") else ""
+    return f" Your main agent {said.replace(', the main agent, ', ' ')}, so it could not take this.{advice}"
+
+
+def closing_words(status: str, outcome: str, team: list[dict], main_problem: str = "") -> str:
     """How the assistant ends a task. It is put together from what happened, so no AI can add anything to the checked result."""
     outcome = outcome.rstrip(".")
     if status != "done":
-        return f"This was not finished. {outcome}."
+        return f"This was not finished. {outcome}.{main_problem}"
     leader = next((agent for agent in team if agent["role"] == "leads the task"), team[0])
     helped = [agent["name"] for agent in team if agent is not leader and agent["state"] == "good"]
     names = " and ".join([", ".join(helped[:-1]), helped[-1]] if len(helped) > 1 else helped)

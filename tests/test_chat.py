@@ -469,11 +469,21 @@ def test_the_format_of_an_agent_is_kept_and_an_older_connection_still_works(two)
     assert "field" not in ravi.agent("Painter")["link"] and asha.ends(asha.send())["status"] == "done"
 
 
+def test_a_task_that_nobody_can_do_says_why_the_main_agent_did_not_take_it(app):
+    asha = Person(app, "Asha").sign_up()
+    app.mind.outside = lambda name, body: {"answer": "[bad] Something else"}
+    asha.add("Odd", passes=False)
+    done = asha.ends(asha.send())
+    assert done["status"] == "failed" and done["says"].endswith(
+        "Your main agent Odd has not passed an entry test, so it could not take this. Select Test again under My agents.")
+
+
 def test_a_skill_that_does_not_match_is_tested_again_only_when_the_owner_asks(app):
     asha = Person(app, "Asha").sign_up()
     app.mind.outside = lambda name, body: {"answer": "[bad] Something else"}
     agent = asha.add("Odd", passes=False)
     shown = asha.agent("Odd")
+    assert time.time() - shown["tests"][0].pop("time") < 60  # So nobody takes an old result for a new one.
     assert shown["tests"] == [{"skill": "Painting pictures", "state": "failed", "why": "A mistake"}] and shown["verified"] == [] and shown["points"] == 0
     tests = lambda: app.db.one("SELECT COUNT(*) AS n FROM jobs WHERE worker_id = ?", agent)["n"]  # noqa: E731
     time.sleep(0.3)

@@ -308,8 +308,8 @@ async function send(event) {
 const RETRY = "Change it or your agent, then test it again.";
 
 /** One line for each skill, with the reason if its test failed. */
-const skillLine = (agent) => ({ skill, state, why }) => el("li", { class: state }, icon(state === "passed" ? "check" : state === "failed" ? "cross" : "info"),
-  el("div", {}, el("strong", {}, skill), ` ${{ passed: "Passed its test", failed: "Did not pass its test", testing: agent.online ? "Is being tested" : "Will be tested when your agent is reachable" }[state]}`, state === "failed" ? el("p", {}, `${why.replace(/\.$/, "")}. ${RETRY}`) : null));
+const skillLine = (agent) => ({ skill, state, why, time }) => el("li", { class: state }, icon(state === "passed" ? "check" : state === "failed" ? "cross" : "info"),
+  el("div", {}, el("strong", {}, skill), ` ${{ passed: "Passed its test", failed: `Did not pass its test${time ? ` on ${until(time)}` : ""}`, testing: agent.online ? "Is being tested" : "Will be tested when your agent is reachable" }[state]}`, state === "failed" ? el("p", {}, `${why.replace(/\.$/, "")}. ${RETRY}`) : null));
 
 function agentStatus(agent, failed) {
   if (agent.status === "stopped") return badge("stopped");
