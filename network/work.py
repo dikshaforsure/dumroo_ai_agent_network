@@ -584,6 +584,8 @@ class Network:
                 status = "bad"  # An entry test costs no points, so one opinion is enough.
             elif first == "fix" and job["tries"] < 2:
                 status = "fix"
+            elif first == "fix" and verdicts[0].get("not_found"):
+                status = "poor"  # Not used, but no penalty: even a real study can be missing in a list.
             else:  # Never punish on one opinion.
                 verdicts.append(self.judge.verdict(job["brief"], job["work"], verdicts[0]))
                 second = verdicts[1]["outcome"]

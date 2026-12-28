@@ -177,7 +177,7 @@ class TemporaryNetwork:
 
     def why(self, job: str) -> str:
         """What the judge and the second judge said about this work."""
-        return " / second judge: ".join(f"{v['score']} of 5. {v['summary']}" for v in json.loads(self.job(job)["verdicts"]))
+        return " / next verdict: ".join(f"{v['score']} of 5. {v['summary']}" for v in json.loads(self.job(job)["verdicts"]))
 
     def own_check(self, job: str) -> str:
         """How the judge worked it out itself, and the mistakes that it found."""

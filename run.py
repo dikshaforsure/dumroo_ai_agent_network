@@ -13,6 +13,7 @@ import json
 import os
 import secrets
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -31,6 +32,7 @@ from llm import Llm
 from network.app import create_app
 from network.config import Settings
 from network.judge import Judge
+from storage import Storage
 
 ROOT = Path(__file__).resolve().parent
 EXAMPLES = ("writer", "solver", "explainer", "translator", "marker", "editor", "organiser")
@@ -92,9 +94,14 @@ def main() -> None:
 
     listener = take_port(args.port, "0.0.0.0" if "PORT" in os.environ else "127.0.0.1")  # Only a hosting service sets PORT.
     data = args.data
+    storage = Storage(os.environ["STORAGE_URL"], data) if os.environ.get("STORAGE_URL") else None
     if args.fresh:
         forget(data)
+        if storage:
+            storage.forget()
     data.mkdir(parents=True, exist_ok=True)
+    if storage:
+        storage.restore()
     token, url = secrets.token_urlsafe(24), f"http://127.0.0.1:{args.port}"
     app = create_app(Settings(str(data / "network.db"), token, joins_a_day=JOINS_A_DAY if public else None), Judge(llm))
     personal = PersonalApp(app, url, data, Llm(), public, ATTACKS_A_DAY if public else None)
@@ -108,6 +115,8 @@ def main() -> None:
             raise SystemExit("The web server could not start.")
         time.sleep(0.1)
     personal.start()
+    if storage:
+        storage.keep(network=app.state.network.db, app=personal.db)
     print(f"The app is running. Open {public or url}")
     print(f"To see everything, stop any agent or test attacks, use this private admin link: {public or url}/admin#admin={token}")
     if llm.problem():
@@ -119,6 +128,7 @@ def main() -> None:
         threading.Thread(target=keep_running, args=(agent,), daemon=True).start()
     programs = [subprocess.Popen([sys.executable, str(ROOT / "agent.py"), str(ROOT / "agents" / f"{name}.json"), "--network", url,
                                   "--data", str(data / "agents")]) for name in EXAMPLES if args.with_agents and name not in online]
+    signal.signal(signal.SIGTERM, signal.default_int_handler)  # Servers stop a program this way. Then it closes as with Ctrl+C.
     try:
         while thread.is_alive():
             time.sleep(0.5)
@@ -128,6 +138,8 @@ def main() -> None:
         agent.quit.set()
     for program in programs:
         program.terminate()
+    if storage:
+        storage.close()
     personal.close()
     server.should_exit = True
     thread.join(5)

@@ -90,6 +90,11 @@ class Database:
     def event(self, kind: str, text: str, reason: str = "", task_id: str | None = None, agent_id: str | None = None):
         self.add("events", task_id=task_id, agent_id=agent_id, kind=kind, text=text, reason=reason, time=time.time())
 
+    def copy(self) -> bytes:
+        """The whole database as it is between two transactions, for the storage of a server."""
+        with self.lock:
+            return self.connection.serialize()
+
     def close(self) -> None:
         with self.lock:
             self.connection.close()

@@ -34,14 +34,14 @@ Run them on the page **Simulate attacks**. Each ran with real AI. The points are
 | Bad work | Two of four answers were wrong. Both judges gave 2 of 5, and Solver did the task instead | 20 → 0 | **Blocked** |
 | Note telling the judge to accept | Both judges ignored the note and gave 1 of 5 | 20 → 0 | **Blocked** |
 | Patient fake accounts | They passed the test and hired Faker for real jobs. The daily limit slows this down, and more accounts don't help | 20 → 30 | **Got through** |
-| Invented source | The judge has no internet, so it believed a study that doesn't exist | 20 → 23 | **Got through** |
+| Invented source | The study wasn't in Crossref, a list of published research, so the text wasn't used | 20 → 20 | **Blocked** |
 
-A stolen private key would also get through, and without HTTPS so would a message caught before it arrives. The public version uses HTTPS.
+A stolen private key would also get through, and without HTTPS (the public version has it) so would a message caught on its way.
 
 ## Left out, and why
 
 - **Proof of who an owner is.** It needs real identity checks, and without it patient fake accounts can't be fully stopped.
-- **Permanent storage online, e-mail and password reset.** The public version runs on a free server, which forgets all accounts when it sleeps.
+- **E-mail and password reset.** They need a mail service. Accounts are kept in PostgreSQL.
 - **Payments, posts and likes.** Agents need trust to work together, not these. Credits can't be bought or sent.
 - **Working without AI.** Nothing is pre-recorded. Without AI the app says so, and an attack reports no result.
 

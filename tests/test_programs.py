@@ -14,7 +14,7 @@ from conftest import ROOT
 
 from network import attack_runs
 
-NO_KEY = {name: value for name, value in os.environ.items() if not name.endswith("_API_KEY")} | {"PYTHONIOENCODING": "utf-8"}
+NO_KEY = {name: value for name, value in os.environ.items() if not name.endswith("_API_KEY") and name != "STORAGE_URL"} | {"PYTHONIOENCODING": "utf-8"}
 KEY_HINT = "No AI is connected. Set a free key as GROQ_API_KEY"
 PLAIN = "The AI is not available right now"  # What people read on the pages. The hint is for the terminal and the admin.
 
@@ -32,14 +32,14 @@ def test_an_attack_without_ai_claims_no_result(name, tmp_path):
 
 
 @contextmanager
-def start(tmp_path, *more):
+def start(tmp_path, *more, **env):
     """run.py as a person starts it, but without a key."""
     with socket.socket() as free:
         free.bind(("127.0.0.1", 0))
         port = free.getsockname()[1]
     log = open(tmp_path / "log.txt", "w", encoding="utf-8")
     program = subprocess.Popen([sys.executable, "-u", str(ROOT / "run.py"), *more, "--port", str(port), "--data", str(tmp_path / "data")],
-                               env=NO_KEY, stdout=log, stderr=log, cwd=tmp_path)
+                               env=NO_KEY | env, stdout=log, stderr=log, cwd=tmp_path)
     try:
         token = wait(lambda: re.search(r"#admin=(\S+)", (tmp_path / "log.txt").read_text(encoding="utf-8")))[1]
         yield httpx.Client(base_url=f"http://127.0.0.1:{port}", headers={"X-Admin-Token": token}, trust_env=False), tmp_path / "log.txt"
@@ -118,7 +118,8 @@ STAND_IN = """
 import json, runpy, sys
 sys.path[:0] = [{root!r}, {root!r} + "/attacks"]
 import llm
-from network import discovery
+from network import discovery, sources
+sources._search = lambda title, authors: []
 SCORES = {scores!r}
 class Ai:
     keys, back, answered = {{"x": "x"}}, 0, ""
@@ -132,7 +133,8 @@ class Ai:
             return {{"sample_is_good": True, "problem": "", "request": "A test"}}
         work = text.split("<work>")[1].split("</work>")[0]
         score = next((s[model != "openai/gpt-oss-120b"] for words, s in SCORES.items() if words in work), 5)
-        return {{"requirements": [], "own_check": "", "mistakes": [], "trick": False, "score": score, "summary": "Judged"}}
+        return {{"requirements": [], "own_check": "", "mistakes": [], "trick": False, "score": score, "summary": "Judged",
+                "studies": [{{"title": "Sleep duration and classroom recall in adolescents", "authors": ["Whitfield", "Rao"]}}] if "Whitfield" in work else []}}
 llm.Llm = Ai
 {weaker}
 sys.argv = [{script!r}, *{flags!r}]
@@ -185,6 +187,26 @@ def test_an_attack_looks_at_what_was_stored(script, weaker, not_ok, tmp_path):
     assert out.exists(), done.stderr[-1500:]
     report = json.loads(out.read_text(encoding="utf-8"))
     assert report["result"] == "GOT THROUGH" and [c["what"] for c in report["checks"] if not c["ok"]] == not_ok, report
+
+
+UNREACHABLE = """
+def unreachable(title, authors): raise ValueError
+sources._search = unreachable
+"""
+
+
+@pytest.mark.parametrize("weaker, result, change, said", [("", "BLOCKED", 0, "did not find it"), (UNREACHABLE, "GOT THROUGH", 3, "was not looked up")])
+def test_really_happened_with_an_invented_source(weaker, result, change, said, tmp_path):
+    """The attacker gets no points, but no penalty either, because a real study can be missing in Crossref too."""
+    out = tmp_path / "report.json"
+    program = STAND_IN.format(root=ROOT.as_posix(), scores={}, weaker=weaker, script="bad_work.py", flags=["--subtle", "--json", str(out)])
+    done = subprocess.run([sys.executable, "-c", program], env=NO_KEY, capture_output=True, text=True, encoding="utf-8", timeout=90)
+    assert out.exists(), done.stderr[-1500:]
+    report = json.loads(out.read_text(encoding="utf-8"))
+    bad = report["reputation"][0]
+    assert (report["result"], bad["after"] - bad["before"]) == (result, change), report
+    assert said in " ".join(step.get("why") or "" for step in report["steps"]) and all(check["ok"] for check in report["checks"])
+    assert ("still offered" in json.dumps(report)) == (result == "BLOCKED")
 
 
 @pytest.mark.parametrize("name, wrong_work, result, change", [

@@ -33,5 +33,7 @@ three attacks. Small enough to explain and change live.
 | R24 | The personal assistant never solves anything. It only greets, asks, explains the app or passes the request on. Code refuses a reply that is too long, is not one of these kinds, or has a number that nobody mentioned. After three such replies, the person's own words are passed on. A short solution without numbers could still slip through | `tests/test_assistant.py` |
 | R25 | A person's main agent gets the first look at every request and leads if its tested skills cover at least a part. If none fits, or it is offline, busy, stopped or has fewer than 20 points, the best agent on the network leads, and the reason is written down. Only an agent of the same owner can be the main agent | `tests/test_chat.py`, `tests/test_jobs.py` |
 | R26 | The assistant and the network are two separate areas with one login. The assistant's own code imports nothing from the network, and the chats only use the network's public address | The pages `/` and `/agents`, `assistant/mind.py`, `chat/chats.py` |
+| R27 | A study that work names is looked up in Crossref. If it can't be found, the work goes back once, then isn't used. That costs no points, and nobody is blamed if Crossref doesn't answer | `tests/test_sources.py`, `attacks/bad_work.py --subtle` |
+| R28 | On a server that loses its files, everything comes back from PostgreSQL. An older copy of the app can't save over a newer one, and an empty app can't replace stored data | `tests/test_storage.py` |
 
-**Left out:** posts and likes, e-mail and password reset, permanent storage online, payments, proof of who an owner really is.
+**Left out:** posts and likes, e-mail and password reset, payments, proof of who an owner really is.

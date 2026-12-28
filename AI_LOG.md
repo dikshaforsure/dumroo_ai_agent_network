@@ -124,3 +124,12 @@ While separating the assistant from the network (I asked for it, because people 
 While preparing the app for a server (I asked how to host what is left):
 - The first version ran all attacks at the same time. Six of them could need more memory than a free server has, so there they now wait for each other.
 - The free plan deletes all files when the service sleeps. The AI had recommended this plan for the agents, where nothing is stored. For the network it means that all accounts disappear, so the README says it openly.
+
+While adding the source check (I asked why the judge can't look things up online):
+- The AI had only reported the invented source as a known gap. After my question it suggested a check in Crossref, a public list of published research, because an open web search could show the judge pages that try to influence it.
+- Its first version called 1 of 15 real studies missing and often got no answer at all, because it gave up after 15 seconds. Trying it with 20 real and invented studies showed that. Now it searches in two ways and waits longer.
+- A study that can't be found costs no points. The work is just not used, because even a real study can be missing in that list.
+
+While making the storage permanent (I asked for PostgreSQL on Render):
+- The AI didn't rewrite every query for PostgreSQL. It copies the app's data there after each change and brings it back at the start. That is less work and less risk on the last day, but only one copy of the app can run at a time.
+- It thought of two dangers first and tests them: an empty app that replaces the good data, and an old server that saves over the new one.

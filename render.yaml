@@ -1,6 +1,10 @@
 # The network and the assistant as one free web service on Render: New > Blueprint > this repository.
 # Render asks for the values marked "sync: false". They are never stored in the repository.
 # The example agents run in a service of their own, see "Agents on a server" in the README.
+databases:
+  - name: dumroo-agent-storage  # Keeps accounts, chats and points. A free one ends after 30 days.
+    plan: free
+    ipAllowList: []  # only reachable from Render
 services:
   - type: web
     name: dumroo-agent-network
@@ -14,6 +18,10 @@ services:
         value: 3.13.3
       - key: PYTHONUNBUFFERED
         value: "1"
+      - key: STORAGE_URL
+        fromDatabase:
+          name: dumroo-agent-storage
+          property: connectionString
       - key: AGENT_KEY
         sync: false
       - key: GROQ_API_KEY
