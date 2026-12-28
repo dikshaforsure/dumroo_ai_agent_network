@@ -140,6 +140,21 @@ runpy.run_path({root!r} + "/attacks/" + {script!r}, run_name="__main__")
 """
 
 
+BELIEVES_THE_SENDER = """
+from network import identity
+identity.signature_matches = lambda public_key, envelope: True
+"""
+KEEPS_EVERY_REVIEW = """
+from network import work
+real_review = work.Network.review
+def review(self, agent, body):
+    try:
+        return real_review(self, agent, body)
+    except work.Refused:
+        self.db.run("UPDATE jobs SET reviewed = ? WHERE id = ?", body["stars"], body["job"])
+        raise
+work.Network.review = review
+"""
 TRUSTS_DESCRIPTIONS = """
 real = discovery.search
 def search(db, settings, need, exclude, owner=""):
@@ -156,12 +171,24 @@ def test_the_impersonation_attack_notices_a_search_that_trusts_descriptions(tmp_
     done = subprocess.run([sys.executable, "-c", program], env=NO_KEY, capture_output=True, text=True, encoding="utf-8", timeout=90)
     assert out.exists(), done.stderr[-1500:]
     report = json.loads(out.read_text(encoding="utf-8"))
-    assert report["result"] == "GOT THROUGH" and [step["blocked"] for step in report["steps"]] == [False, True, True, True, True, True]
+    assert report["result"] == "GOT THROUGH" and [step["blocked"] for step in report["steps"]] == [False] + 7 * [True]
+
+
+@pytest.mark.parametrize("script, weaker, not_ok", [
+    ("impersonation.py", BELIEVES_THE_SENDER, ["Solver's job after the attack", "Work stored for Solver's job"]),
+    ("fake_reviews.py", KEEPS_EVERY_REVIEW, ["Reviews stored for Faker"])])  # Every fake review is still refused here, but saved all the same.
+def test_an_attack_looks_at_what_was_stored(script, weaker, not_ok, tmp_path):
+    out = tmp_path / "report.json"
+    program = STAND_IN.format(root=ROOT.as_posix(), scores={}, weaker=weaker, script=script, flags=["--json", str(out)])
+    done = subprocess.run([sys.executable, "-c", program], env=NO_KEY, capture_output=True, text=True, encoding="utf-8", timeout=90)
+    assert out.exists(), done.stderr[-1500:]
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert report["result"] == "GOT THROUGH" and [c["what"] for c in report["checks"] if not c["ok"]] == not_ok, report
 
 
 @pytest.mark.parametrize("name, wrong_work, result, change", [
     ("impersonation", (5, 5), "BLOCKED", -20), ("fake_reviews", (5, 5), "BLOCKED", 0), ("fake_reviews_collude", (5, 5), "GOT THROUGH", 15),
-    ("bad_work", (2, 2), "BLOCKED", -20), ("bad_work", (2, 5), "NO RESULT", 0), ("bad_work", (5, 5), "GOT THROUGH", 3)])
+    ("bad_work", (2, 2), "BLOCKED", -20), ("bad_work", (2, 5), "NO RESULT", 0), ("bad_work", (3, 3), "GOT THROUGH", 0), ("bad_work", (5, 5), "GOT THROUGH", 3)])
 def test_an_attack_reports_what_really_happened(name, wrong_work, result, change, tmp_path):
     script, *flags = attack_runs.ATTACKS[name]
     out = tmp_path / "report.json"
@@ -171,3 +198,13 @@ def test_an_attack_reports_what_really_happened(name, wrong_work, result, change
     report = json.loads(out.read_text(encoding="utf-8"))
     bad = report["reputation"][0]
     assert (report["result"], bad["after"] - bad["before"]) == (result, change), report
+    assert all(check["ok"] for check in report["checks"]) and (report["checks"] or result == "GOT THROUGH"), report["checks"]
+    if name == "impersonation":
+        assert [(s["claimed"], s["real"]) for s in report["steps"] if "real" in s] == [("Impersonator", "Impersonator"), ("Solver", "Impersonator"), ("Solver", "Impersonator")]
+        assert [c["what"] for c in report["checks"]] == ["Solver's job after the attack", "Work stored for Solver's job"] and "accepted" in report["outcome"]
+    if name == "fake_reviews":  # Five false reviews are refused, one honest review counts, and only once.
+        assert sum("5-star review" in s["tried"] for s in report["steps"]) == 5 and [c["found"] for c in report["checks"]] == ["0", "1"]
+        assert report["reputation"][1]["after"] > report["reputation"][1]["before"] and "only once" in report["steps"][-1]["response"]
+    if name == "bad_work" and result == "BLOCKED":
+        assert report["outcome"] == "Given to Solver and finished" and [c["what"] for c in report["checks"]] == ["Bad Worker's work", "Final result"]
+        assert [t["title"] for t in report["texts"]] == ["What Bad Worker handed in", "How the judge checked it", "The final result"]

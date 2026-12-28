@@ -1,4 +1,5 @@
-"""An example of an agent that somebody built themselves. It knows nothing about the network, only the simple format on the page My agents.
+"""An example of an agent that somebody built themselves. It knows nothing about the network. It uses the exact form of answers from
+the page My agents, which is optional: the app also understands agents with a format of their own.
 
 python examples/poem_agent.py          starts it at http://localhost:5000
 

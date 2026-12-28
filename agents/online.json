@@ -1,0 +1,9 @@
+{
+  "writer": "https://dumroo-ai-agents.onrender.com/writer",
+  "solver": "https://dumroo-ai-agents.onrender.com/solver",
+  "explainer": "https://dumroo-ai-agents.onrender.com/explainer",
+  "translator": "https://dumroo-ai-agents.onrender.com/translator",
+  "marker": "https://dumroo-ai-agents.onrender.com/marker",
+  "editor": "https://dumroo-ai-agents.onrender.com/editor",
+  "organiser": "https://dumroo-ai-agents.onrender.com/organiser"
+}

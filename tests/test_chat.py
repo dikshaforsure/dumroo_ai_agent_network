@@ -7,9 +7,11 @@ import httpx
 import pytest
 from conftest import World, on_a_port
 
-from chat import chats, credits, links, my_agents
+from chat import chats, credits, links, my_agents, simulations
 from chat.routes import PersonalApp
-from llm import NoAnswer
+from llm import NO_KEY, NoAnswer
+from network import attack_runs
+from network.config import Refused
 
 
 class AppAi:
@@ -22,6 +24,7 @@ class AppAi:
         self.hold_reading.set()
         self.hold_work.set()
         self.outside = lambda name, body: {"answer": "[good] Finished work"}
+        self.meaning = lambda text: {"kind": "work", "skill": "", "request": ""}
 
     def problem(self):
         return self.down
@@ -29,6 +32,8 @@ class AppAi:
     def answer(self, model, messages, schema, avoid=""):
         if self.down:
             raise NoAnswer(self.down)
+        if "kind" in schema["properties"]:  # What a short reply of an outside agent means.
+            return self.meaning(messages[1]["content"])
         self.asked.append(schema["properties"]["name"]["enum"][:-1])
         return {"name": self.asked[-1][0], "why": "Best fit"}
 
@@ -220,9 +225,9 @@ def test_guessing_passwords_is_limited(app):
 
 def test_pages_need_a_login(app):
     asha = Person(app, "Asha")
-    for path in ("/", "/my-agents", "/usage"):
+    for path in ("/", "/my-agents", "/usage", "/attacks", "/attacks/report"):
         assert asha.http.get(path).headers["location"] == "/login"
-    for path in ("/api/me", "/api/chats/1", "/api/usage", "/api/owner-code"):
+    for path in ("/api/me", "/api/chats/1", "/api/usage", "/api/owner-code", "/api/simulations", "/api/simulations/report", "/api/simulations/runs/1"):
         asha.get(path, 401)
     asha.post("/api/chats", 401, text="Hi", lead="x")
     assert asha.http.get("/login").status_code == 200
@@ -404,6 +409,34 @@ def test_a_connected_agent_may_refuse_and_nobody_may_be_there(two):
     assert asha.ends(asha.send())["status"] == "failed" and not ravi.agent("Painter")["busy"]
 
 
+def test_an_agent_with_its_own_format_asks_for_help_in_its_own_words(two):
+    app, asha, _ = two
+    asha.add("Artist")
+
+    def artist(name, body):
+        if name == "Artist" and "Work from" not in body["messages"][0]["content"]:
+            return {"choices": [{"message": {"role": "assistant", "content": "I need somebody who paints a tail for this cat"}}]}
+        return {"choices": [{"message": {"role": "assistant", "content": "[good] Finished work"}}]}
+    app.mind.outside = artist
+    app.mind.meaning = lambda text: {"kind": "needs_help", "skill": "painting pictures", "request": "Paint a tail"} if "somebody who paints" in text else {"kind": "work", "skill": "", "request": ""}
+    done = asha.ends(asha.send(lead="Artist"))
+    assert done["status"] == "done" and [p["by"] for p in done["parts"]] == ["Painter", "Artist"]
+
+
+def test_the_format_of_an_agent_is_kept_and_an_older_connection_still_works(two):
+    app, asha, ravi = two
+    agent = ravi.agent("Painter")["id"]
+    saved = lambda: json.loads(app.personal.db.one("SELECT profile FROM agents WHERE id = ?", agent)["profile"])  # noqa: E731
+    assert saved()["link"]["shape"]["type"] == "json" and "shape" not in ravi.agent("Painter")["link"]
+    old = saved()
+    old["link"] = {"where": "home", "code": old["link"]["code"], "field": "chatInput"}  # As it was stored before.
+    ravi.post(f"/api/my-agents/{agent}/pause", paused=True)
+    app.personal.db.run("UPDATE agents SET profile = ? WHERE id = ?", json.dumps(old), agent)
+    ravi.post(f"/api/my-agents/{agent}/pause", paused=False)
+    until(lambda: ravi.agent("Painter")["online"] and app.personal.agents.running[agent].reachable())
+    assert "field" not in ravi.agent("Painter")["link"] and asha.ends(asha.send())["status"] == "done"
+
+
 def test_a_skill_that_does_not_match_is_tested_again_only_when_the_owner_asks(app):
     asha = Person(app, "Asha").sign_up()
     app.mind.outside = lambda name, body: {"answer": "[bad] Something else"}
@@ -450,17 +483,108 @@ def test_changing_an_agent(two):
     asha.post(f"/api/chats/{chat}/stop")
 
 
+def test_a_connector_stays_open_while_the_app_starts(two, monkeypatch):
+    app, _, ravi = two
+    code = ravi.agent("Painter")["link"]["code"]
+    monkeypatch.setattr(app.personal.agents, "running", {})  # as in the first moment after a restart
+    assert app.personal.agents.box(code).code == code
+    with pytest.raises(Refused):
+        app.personal.agents.box("something else")
+
+
+def test_everyone_has_their_own_simulated_attacks(two, monkeypatch):
+    app, asha, ravi = two
+    go = threading.Event()
+
+    def script(name, *flags):
+        go.wait(8)
+        if name == "bad_work.py":
+            raise RuntimeError([f"NO RESULT: this attack needs real AI. {NO_KEY}.", "NO RESULT: the agent that Solver hired left", "KeyError: 'x'"][len(flags) + ("--subtle" in flags)])
+        return {"result": "BLOCKED"}
+    monkeypatch.setattr(attack_runs, "run_script", script)
+    for name in ("impersonation", "bad_work", "bad_work_trick", "bad_work_subtle"):
+        asha.post(f"/api/simulations/{name}")
+    asha.post("/api/simulations/impersonation", 409)
+    asha.post("/api/simulations/unknown", 404)
+    assert ravi.get("/api/simulations")["running"] == []
+    ravi.post("/api/simulations/impersonation")
+    ravi.post("/api/simulations/fake_reviews")
+    assert "Too many" in ravi.post("/api/simulations/bad_work", 429)["error"]
+    go.set()
+    until(lambda: not asha.get("/api/simulations")["running"] and not ravi.get("/api/simulations")["running"])
+    seen = asha.get("/api/simulations")
+    assert seen["reports"] == {"impersonation": {"result": "BLOCKED"}}
+    assert seen["failures"]["bad_work"].startswith("The AI is not available") and seen["failures"]["bad_work_trick"] == "The agent that Solver hired left" and "KeyError" not in str(seen)
+    asha.post("/api/simulations/reset")
+    assert asha.get("/api/simulations")["reports"] == asha.get("/api/simulations")["failures"] == {} and len(ravi.get("/api/simulations")["reports"]) == 2
+
+
+REPORT = {"title": "Bad work (invented source)", "result": "GOT THROUGH", "explanation": "The judge has no internet", "outcome": "", "reputation": [{"agent": "Bad Worker", "before": 20, "after": 23}],
+          "steps": [{"tried": "Hand in a text | with <b>a source</b>\n## Run 9", "response": "Accepted", "blocked": False, "claimed": "Solver", "real": "Bad Worker"}],
+          "checks": [{"what": "Final result", "expected": "none", "found": "stored", "ok": False}], "texts": [{"title": "The work", "text": "# Study\nBy nobody"}]}
+
+
+def test_every_attack_run_stays_in_the_history(two, monkeypatch):
+    app, asha, ravi = two
+    hold = threading.Event()
+
+    def script(name, *flags):
+        if name == "impersonation.py":
+            hold.wait(8)
+        if name == "fake_reviews.py":
+            raise RuntimeError("KeyError: 'secret detail'")
+        return REPORT
+    monkeypatch.setattr(attack_runs, "run_script", script)
+    assert asha.get("/api/simulations")["history"] == [] and asha.http.get("/api/simulations/report").status_code == 404
+    for name in ("bad_work_subtle", "fake_reviews", "bad_work_subtle"):  # The same attack again adds a run and replaces none.
+        asha.post(f"/api/simulations/{name}")
+        until(lambda: not asha.get("/api/simulations")["running"])
+    asha.post("/api/simulations/impersonation")
+    asha.post("/api/simulations/reset")
+    seen = asha.get("/api/simulations")
+    assert seen["reports"] == seen["failures"] == {} and seen["running"] == ["impersonation"]
+    assert [(run["attack"], run["result"]) for run in seen["history"]] == [("bad_work_subtle", "GOT THROUGH"), ("fake_reviews", "NO RESULT"), ("bad_work_subtle", "GOT THROUGH")]
+    assert seen["history"][0]["reputation"] == REPORT["reputation"] and "secret detail" not in str(seen)
+
+    again = simulations.Simulations(app.personal.db)  # The app starts again while an attack was running.
+    history = again.state({"id": 1})["history"]
+    assert len(history) == 4 and history[0]["result"] == "NO RESULT" and history[1:] == seen["history"]
+    assert asha.get(f"/api/simulations/runs/{history[1]['id']}")["report"] == REPORT
+    assert "stopped" in asha.get(f"/api/simulations/runs/{history[0]['id']}")["failure"]
+    hold.set()
+
+    assert ravi.get("/api/simulations")["history"] == []
+    for path in (f"runs/{history[1]['id']}", f"report?run={history[1]['id']}", "report"):
+        assert ravi.http.get(f"/api/simulations/{path}").status_code == 404
+
+
+def test_the_attack_report_is_one_honest_file(two, monkeypatch):
+    _, asha, _ = two
+    monkeypatch.setattr(attack_runs, "run_script", lambda name, *flags: REPORT if flags else {"title": "Bad work", "result": "BLOCKED"})
+    for name in ("bad_work", "bad_work_subtle"):
+        asha.post(f"/api/simulations/{name}")
+        until(lambda: not asha.get("/api/simulations")["running"])
+    file = asha.http.get("/api/simulations/report")
+    assert "attachment" in file.headers["content-disposition"] and file.headers["content-type"].startswith("text/markdown")
+    text = file.content.decode("utf-8")
+    assert "2 runs: 1 blocked, 1 got through." in text and "Bad Worker: 20 to 23 points" in text and "(expected: none)" in text
+    assert "claimed to be Solver, and its signature shows Bad Worker" in text and "\n    # Study\n    By nobody" in text
+    assert "<b>" not in text.replace("\\<", "") and text.count("\n## ") == 2  # Words of agents stay words.
+    one = asha.http.get(f"/api/simulations/report?run={asha.get('/api/simulations')['history'][0]['id']}").text
+    assert "1 run: 1 got through." in one and "\\| with" in one
+
+
 def test_another_address_means_new_tests(two, monkeypatch):
     app, _, ravi = two
     agent = ravi.agent("Painter")
-    monkeypatch.setattr(links.WebLink, "_send", lambda self, body: "[good] From the web")
+    monkeypatch.setattr(links.WebLink, "_send", lambda self, kind, body, end: (200, "[good] From the web"))
     monkeypatch.setattr(links.WebLink, "alive", lambda self: True)
     given = {"about": agent["about"], "skills": [{key: agent["skills"][0][key] for key in ("name", "does")}], "link": {"where": "online", "address": "https://agent.example", "key": "very-secret"}}
     ravi.post(f"/api/my-agents/{agent['id']}/change", **given)
     until(lambda: app.db.one("SELECT COUNT(*) AS n FROM jobs WHERE worker_id = ? AND status = 'good'", agent["id"])["n"] == 2)
     until(lambda: ravi.agent("Painter")["verified"])
     now = ravi.agent("Painter")
-    assert now["points"] == 20 and now["link"] == {"where": "online", "address": "https://agent.example", "header": "", "field": "", "has_key": True}
+    assert now["points"] == 20 and now["link"] == {"where": "online", "address": "https://agent.example", "header": "", "has_key": True}
     assert "very-secret" not in ravi.http.get("/api/me").text
     given["link"]["key"] = ""  # Left out, so it stays.
     ravi.post(f"/api/my-agents/{agent['id']}/change", **given)

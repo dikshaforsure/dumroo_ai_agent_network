@@ -89,7 +89,7 @@ def test_joining_again_keeps_the_same_identity(live, tmp_path):
 
 
 def test_example_profiles_are_valid():
-    profiles = [read_profile(p) for p in (ROOT / "agents").glob("*.json") if p.name != "goals.json"]
+    profiles = [read_profile(p) for p in (ROOT / "agents").glob("*.json") if p.name not in ("goals.json", "online.json")]
     assert len(profiles) >= 6 and len({p["owner"] for p in profiles}) == len(profiles)
     read_profile(ROOT / "exam_helper" / "profile.json")
 

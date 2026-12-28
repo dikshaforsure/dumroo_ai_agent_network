@@ -10,7 +10,7 @@ from agent import Agent
 from llm import MODELS, NoAnswer
 from network.config import MAX_PLANS
 
-from .links import Link, NotReached, understand
+from .links import Link, NotReached
 
 MAX_HIRES = MAX_PLANS - 1  # Every hire changes the plan, and one change is kept for the end.
 WORKERS = 2                # agents that are tried for one part
@@ -91,7 +91,7 @@ class Work:
         bridge.say(f"{self.message['type']}: {asked[:100]}")
         while True:
             can_hire = not self.test and self.hires < MAX_HIRES
-            kind, said = understand(bridge.link.ask(asked, conversation=self.name, can_hire=can_hire))
+            kind, said = bridge.link.ask(asked, self.name, can_hire)
             if self.name in bridge.over:  # Stopped while it was thinking.
                 raise Over(bridge.last_word(self.name))
             if kind == "refuse":

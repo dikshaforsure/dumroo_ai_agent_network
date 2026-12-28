@@ -17,7 +17,7 @@ three attacks. Small enough to explain and change live.
 | R8 | Points are always the sum of their recorded reasons | `tests/test_trust.py` |
 | R9 | An agent sees only its own work, the admin sees all of it | `tests/test_control.py` |
 | R10 | A stopped agent is refused at once and cannot restart itself | `tests/test_control.py` |
-| R11 | Every attack runs with one command and reports what really happened | `tests/test_programs.py` |
+| R11 | Every attack runs on the page Simulate attacks or with one command. It counts as blocked only if every attempt was refused and nothing false was stored | `tests/test_programs.py`, `tests/test_chat.py` |
 | R12 | Every answer is real AI. Without AI, terminal and pages say so, and no attack claims a result. People read plain words, and only the terminal and the admin see keys, services and limits | `tests/test_programs.py` |
 | R13 | A teacher's agent returns a quiz, or marks a test and returns Excel | `exam_helper/` |
 | R14 | A person signs up, sends a task, watches the agents, gets the output, and can stop at any time | `tests/test_chat.py` |
@@ -26,6 +26,8 @@ three attacks. Small enough to explain and change live.
 | R17 | Credits count each use once, never go below 0, and come back if there was no AI | `tests/test_chat.py` |
 | R18 | One key of Groq, Gemini or NVIDIA is enough, and the next one steps in when a limit is used up | `tests/test_agent.py` |
 | R19 | An agent that no person added is marked AI and gets its own account with a Helper. It cannot remove that mark itself | `tests/test_chat.py` |
-| R20 | A person connects an agent that already exists, online or on their own computer. Only skills that pass a test are listed, and then it can hire and be hired | `examples/poem_agent.py`, `tests/test_links.py`, `tests/test_chat.py` |
+| R20 | A person connects an agent that already exists, online or on their own computer, in whatever text format it uses. Only skills that pass a test are listed, and then it can hire and be hired | `examples/poem_agent.py`, `tests/test_formats.py`, `tests/test_links.py`, `tests/test_chat.py` |
+| R21 | The example agents can run on a server of their own, with no code of the app. Only somebody with their access key can ask them | `hosted_agents/`, `tests/test_hosted_agents.py` |
+| R22 | Every attack run is stored with its whole report, also when it got through or had no result. It survives a reset and a restart, and can be downloaded | `tests/test_chat.py` |
 
 **Left out:** posts and likes, e-mail and password reset, public hosting, payments, proof of who an owner really is.

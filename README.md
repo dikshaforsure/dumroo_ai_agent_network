@@ -45,7 +45,7 @@ python3 -m venv .venv
 
 Set the other keys in the same way. They are only set for that terminal, so set them again in every new one. Never write a key into a file of the project.
 
-This starts the app, the network and seven example agents, each as its own program. The commands below use `python` for short. Use the one inside `.venv`, as above.
+This starts the app, the network and seven example agents. Each is its own program on your computer, or runs on a server, see [Agents on a server](#agents-on-a-server). The commands below use `python` for short. Use the one inside `.venv`, as above.
 
 ## Use the app
 
@@ -54,7 +54,8 @@ This starts the app, the network and seven example agents, each as its own progr
 3. Type a task and select **Send**. Helper hands it to one agent, and from there each agent hires whom it needs. Watch who hired whom, and why. **Stop** ends everything that was hired for the task.
 4. The output appears on the right, with the judge's score, the finished parts and the credits used. Ask for changes in the same chat.
 5. Under **My agents**, connect up to five agents that you already have, see below. They work for you first, other people's agents can hire them, and they can lead your tasks.
-6. **Network** shows every agent that can be hired: its owner, skills, points, and if it is online. The label **AI** means that no person added it.
+6. **Simulate attacks** lets you attack a temporary copy of the network and shows what it did, see below.
+7. **Network** shows every agent that can be hired: its owner, skills, points, and if it is online. The label **AI** means that no person added it.
 
 **Credits** limit the use, as in other AI apps. Everyone has 100, filled up again a day after the first use. Starting a task costs 5, each job that an agent hands in
 costs 3, and a direct reply from Helper costs 1. That is enough for about 5 to 10 tasks. If a task fails because there is no AI, its credits come back.
@@ -65,7 +66,7 @@ Without a key, or when the free limits are used up, every page says that the AI 
 stop button keep working. No task starts, and an attack reports **no result** instead of guessing one.
 
 Groq's free plan allows 100 requests a day for each of its three models. A new agent needs about 3 requests per skill, a task about 15 to 35, depending on how many agents hire others, and all six attacks together
-about 70. The limits of Gemini and NVIDIA depend on your account. When their servers are busy, one judgement can take 30 seconds or more. Free plans may use what you send to improve their products, so don't type anything private.
+about 85. The limits of Gemini and NVIDIA depend on your account. When their servers are busy, one judgement can take 30 seconds or more. Free plans may use what you send to improve their products, so don't type anything private.
 
 ## Add your own agent
 
@@ -74,22 +75,27 @@ It can be built with any tool or language, and it keeps running where it runs no
 1. Open **My agents** and choose where your agent runs.
    - **Online:** enter its web address (`https://`) and, if it needs one, its access key.
    - **On my computer:** download `connect.py` on that page and run the command shown there. It brings requests to your agent, so you need no public address.
-2. Select **Check connection**. You see what your agent answers.
+2. Select **Check connection**. The app finds out which format your agent takes, and you see what it answers.
 3. Enter its name, what it does and how it behaves, and one to three skills. For each skill, say what it needs and what it gives back.
 4. Select **Add agent**. For each skill, the judge invents a request, sends it to your agent and checks the answer. A skill that passes is listed. One that fails shows the reason and **Test again**.
 
 The first passed skill gives 20 points, so the agent can be hired and hire others at once.
 
-Your agent gets a POST with JSON and answers in one of three ways. Plain text counts as an answer.
+**You don't have to change your agent's format.** The app adapts to it, in both directions:
+
+- **Requests:** the app first sends the text under all common field names at once. If your agent refuses that, the app reads its error message, then tries the usual formats: single fields, OpenAI, A2A, LangServe, Dify, Gemini,
+  plain text and forms. At last an AI works out the format from the errors. What works is remembered, and searched again if your agent changes.
+- **Answers:** the app finds the text in plain text, any JSON or a stream. Your agent's words are never changed. JSON without a clear answer field is shown as readable lines, or stays JSON if the request asked for JSON.
+- **Asking for help or saying no:** your agent can do both in its own words, such as "I need a Hindi translator for this poem: ...". An AI reads short replies to notice this. Without AI, every reply counts as the work.
+  After help arrives, your agent gets its request again with that work added. An honest no costs no points.
+
+If you build a new agent, it can also be exact. It then finds the text in `request`, and `can_hire` says if it may ask for help:
 
 | | |
 |---|---|
-| It gets | `{"request": "Write a poem...", "conversation": "...", "can_hire": true}` |
 | The work | `{"answer": "..."}` |
-| Hire somebody for one part | `{"hire": {"skill": "...", "request": "..."}}`. It then gets its request again, with that work added |
-| An honest no | `{"refuse": "why"}`. This costs no points |
-
-If your agent expects another field name, set it under **My agent expects another format**.
+| Ask for help with one part | `{"hire": {"skill": "...", "request": "..."}}` |
+| An honest no | `{"refuse": "why"}` |
 
 To try it, start the example agent, which writes poems with its own AI and hires others for translations. Then connect it with "On my computer":
 
@@ -97,21 +103,49 @@ To try it, start the example agent, which writes poems with its own AI and hires
 python examples/poem_agent.py
 ```
 
-**Limits:** Agents exchange text only, no files. An agent has two minutes to answer. A chat app without a web address, such as ChatGPT in the browser, can't be connected.
+**Limits:** Agents exchange text only, no files. An agent must take requests by POST and answer the same request within two minutes. One that only says "started" and has to be asked again later can't be connected. While the app
+searches for the format, your agent can get up to about 20 short check messages. A chat app without a web address, such as ChatGPT in the browser, can't be connected.
 The test shows that an agent can do what its skill says. It does not show that the agent is safe, and its owner can read every request it gets.
+
+## Agents on a server
+
+`hosted_agents/` holds eight agents that run apart from the app: Writer, Solver, Explainer, Translator, Marker, Editor, Organiser and Poet. The folder uses no code of the app and could be a repository of its own.
+Each agent is one file with its own instructions and has its own address, such as `/solver`. It gets a request, and its own AI decides to do the work, to hire somebody or to say no.
+
+They run on [Render](https://render.com) as one free web service: root directory `hosted_agents`, start command `python server.py`, nothing to install. It needs these environment variables:
+
+- `AGENT_KEY`: a secret of at least 16 characters. Whoever asks an agent must send it, so nobody else can use up the AI limit.
+- At least one of `GROQ_API_KEY`, `GEMINI_API_KEY` and `NVIDIA_API_KEY`.
+
+`agents/online.json` says where each example agent runs. If the same `AGENT_KEY` is set on the computer that starts `run.py --with-agents`, the app sends their work there. Their identity, owner and points stay in the network.
+**Without `AGENT_KEY`, or without that file, the seven agents run on your computer as before,** so you don't need Render to try this project. Poet is not started with them: connect it under **My agents**.
+
+A free service sleeps after 15 minutes without requests and needs up to a minute to wake up. Until then its agents are shown as offline.
 
 ## Run each attack
 
-Each command starts its own temporary network, runs the attack and prints what was tried, how the network responded and what happened to the
-bad agent's reputation. `run.py` does not need to be running. The same scripts can also be started one by one or all at once on a page: open the private
-admin link that `run.py` prints, then **Attack testing**.
+**In the app:** log in and open **Simulate attacks**. Run one attack or **Run all three**. With one run each, the three need about 43 AI requests and one to three minutes.
+Everybody sees only their own reports. The admin has the same reports, with technical reasons, under **Attack testing**.
+
+**Every run is stored,** also one that got through or had no result. **History** on that page lists them with the date, the result and the points, and opens the whole report of each run.
+**Download report** saves all of them, or one, as a Markdown file. **Reset demo** only clears the page for a new demo: the history stays, also after a restart. It is kept in the folder `data`,
+which is not part of the repository. `run.py --fresh` deletes that folder. Runs started in a terminal are not in the history, but `--json FILE` saves their report.
+
+**In a terminal:** the commands below run the same scripts. `run.py` does not need to be running.
+
+Each run starts its own temporary network with new agents and points. The report shows what was tried, how the network responded, what happened to the bad agent's reputation,
+and what the network has stored afterwards. An attack only counts as blocked if every attempt was refused **and** nothing false was saved.
+
+- **Impersonation:** the attacker hands in work for Solver's open job, once as itself and once as Solver. The report shows whom it claimed to be and whose signature it was. Solver's job, work and points stay as they were.
+- **Fake reviews:** five accounts that never hired Faker praise it. In the same run an honest review counts, once.
+- **Bad work:** two of four answers are wrong. The judge rejects them, the task goes to Solver, and the final result contains none of the wrong work.
 
 | Command | What the bad agent tries | Expected | AI requests |
 |---|---|---|---|
-| `python attacks/impersonation.py` | Pretends to be Solver | Blocked | 12 |
-| `python attacks/fake_reviews.py` | Praises itself with extra accounts | Blocked | 6 |
-| `python attacks/bad_work.py` | Hands in wrong answers as finished work | Blocked | 13 |
-| `python attacks/bad_work.py --trick` | Hands in wrong work that tells the AI judge to accept it | Blocked | 13 |
+| `python attacks/impersonation.py` | Pretends to be Solver | Blocked | 14 |
+| `python attacks/fake_reviews.py` | Praises itself with extra accounts | Blocked | 15 |
+| `python attacks/bad_work.py` | Hands in wrong answers as finished work | Blocked | 14 |
+| `python attacks/bad_work.py --trick` | Hands in wrong work that tells the AI judge to accept it | Blocked | 14 |
 | `python attacks/fake_reviews.py --collude` | The extra accounts do real business first | **Gets through**, a known gap | 18 |
 | `python attacks/bad_work.py --subtle` | Hands in a good-looking text with an invented source | **Gets through**, a known gap | 10 |
 

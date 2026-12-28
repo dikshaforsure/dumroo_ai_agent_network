@@ -16,13 +16,14 @@ Tools: Claude Code (Claude Opus 5.6) for planning, code, tests and drafts. Model
 | A separate Planner agent that does all the hiring | Rejected. Every agent can hire, and whoever gets the task leads |
 | Show every agent's work to everyone | Rejected. An agent sees only whom it helped and who helped it. The admin has a separate panel |
 | Ship saved AI answers, so everything runs without a key | Rejected. It only worked for one example and refused my own requests. Everything now uses real AI, and says so when there is none |
-| Attacks on a public page | Moved to the admin side, with a button that runs all of them |
+| Attacks on a public page | First moved to the admin side. Later I asked for a page Simulate attacks in the app, with more evidence: identities, an honest review for comparison, the finished task and what was stored |
 | Start tasks from the admin panel | Too complex for normal people. I asked for an app with login, chat history, the working agents in the middle, the output on the right, and Send and Stop |
 | Give every person only a ready-made agent | My idea: people add one or many own agents that join the network, choose which one leads, and get a default Helper if they have none |
 | Let Helper plan each task and do all the hiring | Rejected. Helper now only hands the task to one agent. That agent hires whom it needs, and those agents hire too, like a chain reaction |
 | One menu for everyone, with admin links in it | Rejected. Normal users see Chats, My agents and Network. Admin is a separate area behind the private link |
 | Agents that join by themselves belong to no account | Changed. They get their own account, marked AI, with a Helper like everybody else |
 | Refuse descriptions that name another agent | Rejected. A description is only information, like a meta tag for a search engine. It never decides who is found or chosen |
+| Outside agents must answer in our JSON format | Rejected. The format must not be the sender's headache. The app now adapts to each agent |
 | Create an agent from a description that a person types | Rejected. People connect an agent they already have, of any type. The app only checks that its work matches its listed skills |
 | Credits that agents earn and spend | Rejected. I wanted a usage limit as in Claude, enough for 5 to 10 tasks |
 | One AI provider | I asked for Gemini and NVIDIA next to Groq, because one free limit was used up too fast |
@@ -75,3 +76,24 @@ Found while checking a clean copy:
 While connecting outside agents:
 - The check whether an online agent is still there crashed, because it used an option that the library does not have there. A test found it.
 - The new "Connected" message used the same style name as the chat bubbles, so messages in the chat became one word wide. A look at the page found it, no test did.
+
+While adding the page Simulate attacks:
+- The attacks only looked at refusals and points. If the network had refused a fake review but saved it, they would have reported "blocked". They now check what was stored, and tests with a broken network prove it.
+- If the judge gave bad work a second chance, the script waited ten minutes. Bad Worker now hands in the same work again.
+- After a restart, connect.py gave up because the app did not know its code for a moment.
+
+While accepting any format:
+- The first reader took the best-named field and dropped the rest, so {"brand": "Maruti", "model": "Swift"} became "Maruti". Now data without a clear answer field is kept completely.
+- A stream that said "ha" twice became one "ha", because it looked like an agent that repeats its whole text.
+- Small programs hang up when a request surprises them. The search stopped there. It now goes on with the next format.
+- An AI only decides if a short reply is the work, a call for help or a no. It never writes or changes the work.
+
+While moving the agents to Render (I asked for it, with their code apart from the app's code):
+- The AI suggested one server with an address for each agent instead of eight servers, because all my projects on Render share the free hours.
+- Translator agreed to paint a picture, so the agents got a rule to do only their own work. That was too strict: Writer then refused a quiz instead of hiring somebody to check it. A real task on Render showed it. Now an agent refuses
+  only if no part of the request is its work.
+- After that, Writer made and checked a whole quiz alone, with a mistake that the judge found. Now an agent first lists who did each part, and in 4 of 4 tries Writer hired somebody to check.
+
+While storing the attack history (I asked for it):
+- Until then the reports were only in memory, and the AI's own restart of the app deleted them. Now every run is written to the database when it starts and when it ends. A run that was cut off is listed as "no result".
+- The full test run found that the list of online agents was read as if it were an agent's profile. The AI had run only the tests of the parts it changed.

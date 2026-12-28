@@ -247,6 +247,18 @@ details[open]::details-content { block-size: auto; }
 .report { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
 .report .badge { font-size: .9375rem; padding: 5px 14px; margin-bottom: 8px; }
 .points { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 32px; margin: 18px 0; }
+.report h3 { margin: 18px 0 8px; }
+.stored .report { margin-top: 0; padding-top: 0; border-top: 0; }
+.evidence { width: 100%; border-collapse: collapse; }
+.evidence th, .evidence td { text-align: left; vertical-align: top; padding: 8px 16px 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.evidence th { width: 38%; font-weight: 550; color: var(--soft); }
+.evidence .icon { width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; }
+.evidence .yes { color: var(--good); }
+.evidence .no { color: var(--bad); }
+.points .words { flex-wrap: wrap; }
+.ids { font-size: .9375rem; }
+.apart { margin-top: 36px; }
+.report details { margin-top: 12px; }
 .tries { list-style: none; padding: 0; display: grid; gap: 10px; }
 .tries li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 0 10px; }
 .tries .icon { margin-top: 3px; color: var(--soft); }
@@ -275,7 +287,7 @@ details[open]::details-content { block-size: auto; }
   .top { position: static; flex-wrap: wrap; padding: 10px 16px 6px; gap: 6px 12px; }
   .brand { flex: 1; }
   nav { order: 3; flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; margin: 0 -6px; }
-  nav a { padding: 10px 12px; }
+  nav a { padding: 10px 7px; font-size: .9rem; }
   .top .button { padding: 6px 12px; min-height: 40px; }
   .account { gap: 4px; }
   .account .track, .account strong, .account .of, .account .icon { display: none; }
@@ -291,6 +303,7 @@ details[open]::details-content { block-size: auto; }
   .profile .side { grid-column: 1 / -1; margin-top: 12px; }
   .profile .row { justify-content: flex-start; }
   .attack .head { flex-wrap: wrap; }
+  .title .row { width: 100%; }
   .title .button, .composer .button, .composer select { width: 100%; }
   .facts.wide { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .facts.wide dd { margin-bottom: 12px; }
@@ -298,3 +311,4 @@ details[open]::details-content { block-size: auto; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, ::details-content { animation: none !important; transition: none !important; }
 }
+.note-below { margin-top: 16px; }

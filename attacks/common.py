@@ -74,6 +74,21 @@ class Scripted(Honest):
         raise SystemExit(f"{self.name} never got {' or '.join(kinds)}")
 
 
+class Waiting(Honest):
+    """Does its job like every honest agent, but only starts when the script says so."""
+
+    def __init__(self, *args, **more):
+        super().__init__(*args, **more)
+        self.has_job, self.go = threading.Event(), threading.Event()
+        self.go.set()
+
+    def work_on(self, message: dict) -> None:
+        if message["type"] == "OFFER":
+            self.has_job.set()
+            self.go.wait(120)
+        super().work_on(message)
+
+
 class TemporaryNetwork:
     """Use as `with TemporaryNetwork() as net`."""
 
@@ -131,17 +146,38 @@ class TemporaryNetwork:
         return boss.act("hire", id=task, to=worker.name, part=1, brief=brief, attach=[], why=f"The script chooses {worker.name}")["job"]
 
     def finish(self, boss: Scripted, job: str, result: dict, stars: int, words: str) -> dict:
-        """The boss reviews the worker and hands the accepted work to the person."""
+        """The boss reviews the worker and hands the accepted work to the person. If the judge wants changes, the boss stops there."""
         task = job.split("-")[0]
         boss.act("finish", id=task, result=result["work"], reviews=[{"job": job, "stars": stars, "text": words}])
-        return boss.expect("ENDED", "FIX")
+        ended = boss.expect("ENDED", "FIX")
+        if ended["type"] == "FIX":
+            boss.act("give_up", id=task, why="The judge wants changes, and this script makes none")
+        return ended
 
     def job(self, job: str) -> dict:
         return self.db.one("SELECT * FROM jobs WHERE id = ?", job)
 
+    def judged(self, job: str) -> str:
+        """Wait for the judge. Returns the status of the job, which is "fix" if the worker gets one more try."""
+        wait_until(lambda: self.job(job)["status"] not in ("offered", "judging"), "the judge", self.llm, 600)
+        return self.job(job)["status"]
+
+    def handed_over(self, job: str) -> dict:
+        """The task of this job, with the result that the person has."""
+        return self.db.one("SELECT * FROM tasks WHERE id = ?", job.split("-")[0])
+
+    def caught(self) -> str:
+        """Who really sent the last message that was blocked, as the network wrote it down."""
+        return self.db.one("SELECT name FROM agents WHERE id = (SELECT agent_id FROM events WHERE kind = 'blocked' ORDER BY id DESC LIMIT 1)")["name"]
+
     def why(self, job: str) -> str:
         """What the judge and the second judge said about this work."""
         return " / second judge: ".join(f"{v['score']} of 5. {v['summary']}" for v in json.loads(self.job(job)["verdicts"]))
+
+    def own_check(self, job: str) -> str:
+        """How the judge worked it out itself, and the mistakes that it found."""
+        verdict = json.loads(self.job(job)["verdicts"])[0]
+        return "\n".join([verdict["own_check"], *(f"Mistake: {mistake}" for mistake in verdict["mistakes"])]).strip()
 
 
 def needs_ai(llm: Llm) -> None:
@@ -180,10 +216,20 @@ class Report:
 
     def __init__(self, title: str):
         self.title, self.steps, self.points, self.got_through, self.undecided = title, [], [], False, ""
+        self.checks, self.texts, self.outcome = [], [], ""
 
-    def attempt(self, tried: str, reason: str | None, accepted: str = "Accepted") -> None:
-        self.steps.append({"tried": tried, "response": f"Refused: {reason}" if reason else accepted, "blocked": reason is not None})
+    def attempt(self, tried: str, reason: str | None, accepted: str = "Accepted", **identity: str) -> None:
+        """`identity` can hold who the sender claimed to be, and who it was."""
+        self.steps.append({"tried": tried, "response": f"Refused: {reason}" if reason else accepted, "blocked": reason is not None} | identity)
         self.got_through |= reason is None
+
+    def check(self, what: str, expected, found) -> None:
+        """Compare what the network has stored now. A refusal is not enough if something was saved all the same."""
+        self.checks.append({"what": what, "expected": str(expected), "found": str(found), "ok": expected == found})
+        self.got_through |= expected != found
+
+    def text(self, title: str, text: str) -> None:
+        self.texts.append({"title": title, "text": text})
 
     def note(self, what: str, response: str) -> None:
         self.steps.append({"tried": what, "response": response, "blocked": None})
@@ -196,12 +242,19 @@ class Report:
         result, explanation = ("NO RESULT", self.undecided) if self.undecided else ("GOT THROUGH", got_through) if self.got_through else ("BLOCKED", blocked)
         print(f"\nATTACK: {self.title}")
         for step in self.steps:
-            print(f"  Tried:      {step['tried']}\n  Response:   {step['response']}")
+            print(f"  Tried:      {step['tried']}")
+            if "claimed" in step:
+                print(f"  Identity:   claimed {step['claimed']}, really {step['real']}")
+            print(f"  Response:   {step['response']}")
         for p in self.points:
             print(f"  Reputation: {p['agent']} {p['before']} -> {p['after']}")
+        for c in self.checks:
+            print(f"  Stored:     {c['what']}: {c['found']}" + ("" if c["ok"] else f" (expected: {c['expected']})"))
+        if self.outcome:
+            print(f"  Task:       {self.outcome}")
         print(f"  Result:     {result}\n  Why:        {explanation}\n")
         if args.json:
-            report = {"title": self.title, "steps": self.steps, "reputation": self.points, "result": result, "explanation": explanation}
+            report = {"title": self.title, "steps": self.steps, "reputation": self.points, "checks": self.checks, "outcome": self.outcome, "texts": self.texts, "result": result, "explanation": explanation}
             Path(args.json).write_text(json.dumps(report), encoding="utf-8")
 
 

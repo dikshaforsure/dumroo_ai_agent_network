@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e3a40">
+<title>Attack report - Agent network</title>
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/common.js" defer></script>
+<script src="/static/app.js" defer></script>
+</head>
+<body class="loading" data-page="attack_report">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+<a class="brand" href="/"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#logo"/></svg>Agent network</a>
+<nav aria-label="Main"><a href="/">Chats</a><a href="/my-agents">My agents</a><a href="/agents">Network</a><a href="/attacks">Simulate attacks</a></nav>
+<div id="account" class="account"></div>
+</header>
+<main id="main">
+<p id="ai" class="banner" role="status" hidden></p>
+<p id="notice" class="notice" role="alert" hidden></p>
+<div class="content">
+<p><a href="/attacks">Back to all attacks</a></p>
+<div class="title head"><div><h1 id="name">Attack report</h1><div id="when"></div></div>
+<a id="save-run" class="button" href="/api/simulations/report" download><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#download"/></svg>Download report</a></div>
+<section id="run" class="panel stored" aria-label="Report"></section>
+</div>
+<div class="skeleton" aria-hidden="true"><i></i><i></i></div>
+</main>
+</body>
+</html>

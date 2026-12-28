@@ -13,6 +13,7 @@ from . import credits
 from .accounts import SESSION_TIME, Accounts
 from .chats import Chats
 from .my_agents import MyAgents, helper_profile
+from .simulations import Simulations, as_file
 from .store import open_store
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -39,8 +40,7 @@ class Connection(BaseModel):
     where: Literal["online", "home"]
     address: str = Field("", max_length=500)
     key: str = Field("", max_length=500)
-    header: str = Field("", max_length=40)  # the header for the key, if not Authorization
-    field: str = Field("", max_length=40)   # the name of the field for the request, if not "request"
+    header: str = Field("", max_length=40)  # only if the agent wants its key in an unusual header
 
 
 class Check(BaseModel):
@@ -66,6 +66,7 @@ class Answer(Code):
     id: str = Field(max_length=40)
     text: str = Field("", max_length=50_000)
     problem: str = Field("", max_length=300)
+    status: int = Field(200, ge=100, le=599)
 
 
 class Pause(BaseModel):
@@ -81,6 +82,7 @@ class PersonalApp:
         self.accounts = Accounts(self.db)
         self.agents = MyAgents(self.db, url, folder / "agents", llm, app.state.network, self.accounts)
         self.chats = Chats(self.db, self.agents)
+        self.simulations = Simulations(self.db)
         self.url = url
         self._add_routes(app)
 
@@ -182,6 +184,30 @@ class PersonalApp:
             self.agents.pause(user, agent_id, wanted.paused)
             return {}
 
+        @app.get("/api/simulations")
+        def simulations(user: dict = Depends(person)):
+            return {"ai": self.agents.http.get("/api/guide").json()["ai"]} | self.simulations.state(user)
+
+        @app.get("/api/simulations/runs/{run_id}")
+        def stored_run(run_id: int, user: dict = Depends(person)):
+            return self.simulations.stored(user, run_id)[0]
+
+        @app.get("/api/simulations/report")
+        def attack_report(run: int | None = None, user: dict = Depends(person)):
+            """All stored runs as one file, or a single run."""
+            name = f"attack-report-{run}.md" if run else "attack-report.md"
+            return Response(as_file(self.simulations.stored(user, run)), media_type="text/markdown", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+        @app.post("/api/simulations/reset")
+        def reset_simulations(user: dict = Depends(person)):
+            self.simulations.reset(user)
+            return {}
+
+        @app.post("/api/simulations/{name}")
+        def simulate(name: str, user: dict = Depends(person)):
+            self.simulations.start(user, name)
+            return {}
+
         # For connect.py on a person's computer. The code stands for one agent of one person.
 
         @app.post("/api/connect/next")
@@ -190,7 +216,7 @@ class PersonalApp:
 
         @app.post("/api/connect/answer")
         def answer(brought: Answer):
-            self.agents.box(brought.code).bring(brought.id, brought.text, brought.problem)
+            self.agents.box(brought.code).bring(brought.id, brought.text, brought.problem, brought.status)
             return {}
 
         @app.get("/connect.py", include_in_schema=False)
@@ -214,5 +240,5 @@ class PersonalApp:
                 return FileResponse(WEB / f"{name}.html")
             return show
 
-        for path, name, private in (("/", "chat", True), ("/my-agents", "my_agents", True), ("/usage", "usage", True), ("/login", "login", False), ("/signup", "signup", False)):
+        for path, name, private in (("/", "chat", True), ("/my-agents", "my_agents", True), ("/usage", "usage", True), ("/attacks", "attacks", True), ("/attacks/report", "attack_report", True), ("/login", "login", False), ("/signup", "signup", False)):
             app.get(path, include_in_schema=False)(page(name, private))

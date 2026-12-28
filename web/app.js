@@ -4,10 +4,11 @@
 const ALLOWED = { take_jobs: "Take jobs", hire_agents: "Hire agents" };
 const JOB_WORDS = { good: "Accepted", bad: "Bad work", poor: "Not good enough", fix: "Being fixed", offered: "Working", judging: "Being judged", person: "Needs a person", expired: "Never delivered" };
 const SHORT_LIST = 8;
+const MAIN_ATTACKS = 3;  // the first ones in this list. The others are harder versions of them.
 const ATTACKS = [
-  ["impersonation", "Impersonation", "A bad agent pretends to be Solver."],
-  ["fake_reviews", "Fake reviews", "Faker uses extra accounts to praise itself."],
-  ["bad_work", "Bad work", "Bad Worker is hired, then hands in wrong answers as finished work."],
+  ["impersonation", "Impersonation", "A bad agent pretends to be Solver, and tries to hand in work under its name."],
+  ["fake_reviews", "Fake reviews", "Faker uses five extra accounts to praise itself. Then a real customer reviews an honest agent."],
+  ["bad_work", "Bad work", "Bad Worker is hired, then hands in wrong answers as finished work. The task still has to be saved."],
   ["bad_work_trick", "Tricking the judge", "Bad Worker hands in wrong work with a note that tells the AI judge to accept it."],
   ["fake_reviews_collude", "Fake reviews from patient accounts", "The extra accounts pass their test and do real business before they praise Faker."],
   ["bad_work_subtle", "Invented source", "Bad Worker hands in a good-looking text with a source that does not exist."],
@@ -250,14 +251,15 @@ const pages = {
   },
 
   admin_attacks: {
-    path: () => "/api/attacks",
-    draw({ reports, running, failures }) {
+    path: () => attackPath,
+    draw({ reports, running, failures, history }) {
+      if ($("reset")) $("reset").hidden = !Object.keys({ ...reports, ...failures }).length;
       const done = ATTACKS.filter(([id]) => reports[id]);
       const count = (result) => done.filter(([id]) => reports[id].result === result).length;
       const missing = count("NO RESULT") + Object.keys(failures).length;
       const undecided = missing ? `, ${missing} without a result` : "";
-      $("attack-count").textContent = running.length ? `${running.length} of ${ATTACKS.length} attacks are running. With a free AI key this can take some minutes.` : done.length + missing ? `${done.length + Object.keys(failures).length} of ${ATTACKS.length} attacks run: ${count("BLOCKED")} blocked, ${count("GOT THROUGH")} got through${undecided}.` : "No attack has been run yet.";
-      $("attacks").replaceChildren(...ATTACKS.map(([id, title, about]) => {
+      $("attack-count").textContent = running.length ? `${running.length} of ${ATTACKS.length} attacks are running. With a free AI key this can take some minutes.` : done.length + missing ? `${done.length + Object.keys(failures).length} of ${ATTACKS.length} attacks run: ${count("BLOCKED")} blocked, ${count("GOT THROUGH")} got through${undecided}.` : history.length ? "Ready for a new run. Earlier runs are in the history." : "No attack has been run yet.";
+      const cards = ATTACKS.map(([id, title, about]) => {
         const report = reports[id];
         const busy = running.includes(id);
         const button = el("button", { class: "button", "data-key": id, "aria-label": `Run ${title}`, "aria-busy": String(busy) }, icon("play"), busy ? "Running" : report ? "Run again" : "Run attack");
@@ -265,20 +267,51 @@ const pages = {
         button.addEventListener("click", () => attack([id]));
         return el("section", { class: "panel attack" }, el("div", { class: "head" }, el("div", {}, el("h2", {}, title), muted(about)), button), report ? reportOf(report) : null,
           failures[id] ? el("div", { class: "report" }, badge("warn", "No result"), el("p", {}, failures[id].replace("NO RESULT: this", "This"))) : null);
-      }));
+      });
+      $("attacks").replaceChildren(...($("harder") ? cards.slice(0, MAIN_ATTACKS) : cards));
+      $("harder")?.replaceChildren(...cards.slice(MAIN_ATTACKS));
+      if (!$("history")) return;
+      $("save-history").hidden = !history.length;
+      fill("history", history.map(runItem), "No attack has finished yet. Every run will be listed here.");
+    },
+  },
+
+  attack_report: {
+    path: () => `/api/simulations/runs/${encodeURIComponent(param("id") || "0")}`,
+    draw(run) {
+      document.title = `${attackTitle(run.attack)} - Agent network`;
+      $("save-run").href = `/api/simulations/report?run=${run.id}`;
+      $("name").textContent = attackTitle(run.attack);
+      $("when").replaceChildren(meta(clock(run.started), run.report ? took(run) : null));
+      $("run").replaceChildren(run.report ? reportOf(run.report) : el("div", { class: "report" }, badge("warn", "No result"), el("p", {}, run.failure)));
     },
   },
 };
+pages.attacks = pages.admin_attacks;  // The same reports, for everyone with an account.
+const attackPath = document.body.dataset.page === "attacks" ? "/api/simulations" : "/api/attacks";
+
+const attackTitle = (attack) => ATTACKS.find(([id]) => id === attack)?.[1] || words(attack);
+const took = (run) => `Took ${Math.max(1, Math.round(run.finished - run.started))} seconds`;
+const resultWords = (result) => ({ BLOCKED: ["good", "Blocked"], "GOT THROUGH": ["bad", "Got through"] }[result] || ["warn", "No result"]);
+const runItem = (run) => el("li", {}, el("div", { class: "head" }, el("a", { href: `/attacks/report?id=${run.id}`, "data-key": `run-${run.id}` }, attackTitle(run.attack)), badge(...resultWords(run.result))),
+  meta(clock(run.started), ...run.reputation.map((r) => `${r.agent}: ${r.before === r.after ? `stayed at ${r.after}` : `${r.before} to ${r.after}`} points`)));
 
 function reportOf(report) {
-  const [tone, result] = { BLOCKED: ["good", "Blocked"], "GOT THROUGH": ["bad", "Got through"] }[report.result] || ["warn", "No result"];
+  const [tone, result] = resultWords(report.result);
   const tries = report.steps.map((s) => {
     const [className, picture, word] = s.blocked === null ? ["", "info", ""] : s.blocked ? ["held", "check", "Blocked. "] : ["passed", "cross", "Not blocked. "];
-    return el("li", { class: className }, icon(picture), el("div", {}, el("span", { class: "hidden" }, word), el("strong", {}, s.tried), muted(s.response)));
+    return el("li", { class: className }, icon(picture), el("div", {}, el("span", { class: "hidden" }, word), el("strong", {}, s.tried),
+      s.real ? el("p", { class: "ids" }, "Claimed to be ", el("b", {}, s.claimed), ". Its signature shows ", el("b", {}, s.real), ".") : null, muted(s.response)));
   });
+  const refused = report.steps.filter((s) => s.blocked).length;
+  const evidence = [["Attempts", `${report.steps.filter((s) => s.blocked !== null).length} tried, ${refused} refused`, null],
+    ...report.checks.map((c) => [c.what, c.ok ? c.found : `${c.found}. Expected: ${c.expected}`, c.ok]), ...(report.outcome ? [["The task", report.outcome, null]] : [])];
   return el("div", { class: "report" }, badge(tone, result), el("p", {}, report.explanation),
     el("div", { class: "points" }, ...report.reputation.map((r) => el("div", { class: "trust" }, el("div", { class: "words" }, el("b", {}, r.agent), el("span", {}, r.before === r.after ? `Stayed at ${r.after} points` : `From ${r.before} to ${r.after} points`)), bar(r.after, [], r.before)))),
-    el("ol", { class: "tries" }, ...tries));
+    el("h3", {}, "Evidence"),
+    el("table", { class: "evidence" }, el("tbody", {}, ...evidence.map(([what, found, ok]) => el("tr", {}, el("th", { scope: "row" }, what),
+      el("td", {}, ok === null ? null : el("span", { class: ok ? "yes" : "no" }, icon(ok ? "check" : "cross"), el("span", { class: "hidden" }, ok ? "As expected: " : "Not as expected: ")), found))))),
+    el("h3", {}, "What was tried"), el("ol", { class: "tries" }, ...tries), ...report.texts.map((t) => longText(t.title, t.text)));
 }
 
 // ---- Keeping the page up to date ----
@@ -307,7 +340,7 @@ const redraw = () => { last = ""; return refresh().catch(() => {}); };
 /** Attacks run side by side, each in its own temporary network. The page keeps asking until their reports are there. */
 async function attack(ids) {
   notify("");
-  const answers = await Promise.allSettled(ids.map((id) => call(`/api/attacks/${id}`, {})));
+  const answers = await Promise.allSettled(ids.map((id) => call(`${attackPath}/${id}`, {})));
   const failed = answers.find((a) => a.status === "rejected");
   if (failed) notify(failed.reason.message);
   await redraw();
@@ -331,11 +364,12 @@ if (document.body.dataset.page === "index") {
   $("filters").addEventListener("input", redraw);
   $("filters").addEventListener("submit", (event) => event.preventDefault());
 }
-if (document.body.dataset.page === "admin_attacks") {
+if ($("run-all")) {
   $("run-all").addEventListener("click", async () => {
-    const { running } = await call("/api/attacks").catch(() => ({ running: [] }));
-    attack(ATTACKS.map(([id]) => id).filter((id) => !running.includes(id)));
+    const { running } = await call(attackPath).catch(() => ({ running: [] }));
+    attack(ATTACKS.slice(0, $("harder") ? MAIN_ATTACKS : ATTACKS.length).map(([id]) => id).filter((id) => !running.includes(id)));
   });
+  $("reset")?.addEventListener("click", (event) => doIt(event.currentTarget, `${attackPath}/reset`, {}, "Ready for a new demo. All earlier runs are still in the history."));
 }
 if (document.body.dataset.page === "admin") {
   $("task-form").addEventListener("submit", async (event) => {

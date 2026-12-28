@@ -123,7 +123,7 @@ function accountBar({ name, credits }) {
 }
 
 function markPage() {
-  const section = { "/agent": "/agents", "/join": "/agents", "/admin/agent": "/admin", "/admin/task": "/admin" }[location.pathname] || location.pathname;
+  const section = { "/agent": "/agents", "/join": "/agents", "/admin/agent": "/admin", "/admin/task": "/admin", "/attacks/report": "/attacks" }[location.pathname] || location.pathname;
   for (const link of document.querySelectorAll("nav a")) if (link.getAttribute("href") === section) link.setAttribute("aria-current", "page");
 }
 markPage();

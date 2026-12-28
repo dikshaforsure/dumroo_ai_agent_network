@@ -1,4 +1,4 @@
-"""Reaching agents that people run themselves: what they may answer, where we connect, and connect.py as a real program."""
+"""Reaching agents that people run themselves: where we connect, what errors mean, and connect.py as a real program."""
 import json
 import subprocess
 import sys
@@ -12,23 +12,7 @@ from conftest import ROOT
 from fastapi import FastAPI, Request
 
 from chat import links
-from chat.links import Box, HomeLink, NotReached, WebLink, understand
-
-
-@pytest.mark.parametrize("text, means", [
-    ('{"answer": "42"}', ("answer", "42")), ("Just text", ("answer", "Just text")), ('"In quotes"', ("answer", "In quotes")), ("42", ("answer", "42")),
-    ('[{"output": "From a tool"}]', ("answer", "From a tool")), ('{"answer": "", "text": "Second"}', ("answer", "Second")), ('{"refuse": "Not mine"}', ("refuse", "Not mine")),
-    ('{"hire": {"skill": "Maths", "request": "2 + 2"}}', ("hire", {"skill": "Maths", "request": "2 + 2"})), ('{"answer": "x", "hire": null}', ("answer", "x"))])
-def test_what_an_agent_may_answer(text, means):
-    assert understand(text) == means
-
-
-@pytest.mark.parametrize("text, problem", [
-    ("", "empty"), ("   ", "empty"), ('{"hire": "Maths"}', "\"skill\" and a \"request\""), ('{"hire": {"skill": "Maths"}}', "\"skill\" and a \"request\""),
-    ('{"status": "ok"}', "without an"), ("<!DOCTYPE html><html>", "web page")])
-def test_answers_that_cannot_be_used_say_why(text, problem):
-    with pytest.raises(NotReached, match=problem):
-        understand(text)
+from chat.links import Box, HomeLink, NotReached, WebLink
 
 
 @pytest.mark.parametrize("address", ["https://127.0.0.1", "https://localhost:8000", "https://10.0.0.5", "https://192.168.1.1/x", "https://169.254.169.254/latest", "https://[::1]", "https://[::ffff:127.0.0.1]",
@@ -49,7 +33,8 @@ def test_a_name_must_be_public_everywhere_and_the_checked_number_is_used(monkeyp
     monkeypatch.setattr(links.socket, "getaddrinfo", lambda *_, **__: [(0, 0, 0, "", (number, 443)) for number in found])
     address, headers, extensions = WebLink("https://agent.example/ask", "secret")._target()
     assert address == "https://93.184.215.14/ask" and headers["Host"] == "agent.example" and extensions == {"sni_hostname": "agent.example"}
-    assert headers["Authorization"] == "Bearer secret" and WebLink("https://agent.example", "secret", "X-Key")._target()[1]["X-Key"] == "secret"
+    assert headers["Authorization"] == "Bearer secret" and headers["X-API-Key"] == "secret" and WebLink("https://agent.example", "secret", "X-Key")._target()[1]["X-Key"] == "secret"
+    assert "Authorization" not in WebLink("https://agent.example", "secret", "X-Key")._target()[1]
     found.append("127.0.0.1")
     with pytest.raises(NotReached, match="public web address"):
         WebLink("https://agent.example")._target()
@@ -81,10 +66,10 @@ def agent():
 
 
 def test_a_web_agent_is_asked_and_its_errors_are_explained(agent, monkeypatch):
-    link = WebLink("https://agent.example", field="chatInput")
+    link = WebLink("https://agent.example")
     monkeypatch.setattr(link, "_target", lambda: (agent, {}, {}))
-    assert link.hello() == "Hello" and Agent.got[0][0]["chatInput"] == links.HELLO and link.alive()
-    for status, words in {401: "access key", 404: "no agent", 302: "moved", 500: "error of its own", 422: "format"}.items():
+    assert link.hello() == "Hello" and Agent.got[0][0]["chatInput"] == Agent.got[0][0]["request"] == links.HELLO and link.alive()
+    for status, words in {401: "access key", 404: "no agent", 302: "moved", 500: "error of its own", 422: "every format"}.items():
         Agent.status = status
         with pytest.raises(NotReached, match=words):
             link.hello()
@@ -115,8 +100,9 @@ def test_a_home_link_gives_out_work_once_and_ignores_strange_answers():
     assert said == ["Right"] and not box.open
 
 
-def test_connect_py_as_a_real_program(agent):
-    box, app = Box("the-code"), FastAPI()
+def network_for(box):
+    """The two doors that connect.py uses, on a real port."""
+    app = FastAPI()
 
     @app.post("/api/connect/next")
     async def following(request: Request):
@@ -126,13 +112,18 @@ def test_connect_py_as_a_real_program(agent):
     @app.post("/api/connect/answer")
     async def answer(request: Request):
         given = await request.json()
-        box.bring(given["id"], given.get("text", ""), given.get("problem", ""))
+        box.bring(given["id"], given.get("text", ""), given.get("problem", ""), given.get("status", 200))
         return {}
     server = uvicorn.Server(uvicorn.Config(app, port=0, log_level="error"))
     threading.Thread(target=server.run, daemon=True).start()
     while not server.started:
         time.sleep(0.01)
-    network = f"http://127.0.0.1:{server.servers[0].sockets[0].getsockname()[1]}"
+    return server, f"http://127.0.0.1:{server.servers[0].sockets[0].getsockname()[1]}"
+
+
+def test_connect_py_as_a_real_program(agent):
+    box = Box("the-code")
+    server, network = network_for(box)
     program = subprocess.Popen([sys.executable, str(ROOT / "connect.py"), agent, "--code", "the-code", "--network", network, "--key", "mine"], stdout=subprocess.PIPE, text=True)
     try:
         link, end = HomeLink(box), time.time() + 15
@@ -141,7 +132,7 @@ def test_connect_py_as_a_real_program(agent):
             time.sleep(0.05)
         assert link.hello() == "Hello" and Agent.got[0][1] == "Bearer mine"
         Agent.status = 500
-        with pytest.raises(NotReached, match="error 500"):
+        with pytest.raises(NotReached, match="error of its own"):
             link.hello()
     finally:
         program.terminate()

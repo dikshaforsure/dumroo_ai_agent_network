@@ -53,7 +53,7 @@ class Decision(BaseModel):
 
 def create_app(settings: Settings, judge: Judge) -> FastAPI:
     network = Network(settings, judge)
-    attacks = AttackRuns()
+    attacks = AttackRuns(network.db)
 
     @asynccontextmanager
     async def life(_: FastAPI):

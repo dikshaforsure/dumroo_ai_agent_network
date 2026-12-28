@@ -67,6 +67,7 @@ class MyAgents:
         self.http = httpx.Client(base_url=url, timeout=30, trust_env=False)
         self.running: dict[str, OwnAgent | Bridge] = {}
         self.new_codes: dict[int, Box] = {}  # for each person: a connection to their computer that no agent uses yet
+        self.shapes: dict[str, dict] = {}    # the format that each checked agent takes
         self.lock = threading.RLock()
         self.closing = threading.Event()
 
@@ -140,8 +141,8 @@ class MyAgents:
 
     def _link(self, given: dict) -> Link:
         if given["where"] == "home":
-            return HomeLink(Box(given["code"]), given["field"])
-        return WebLink(given["address"], given["key"], given["header"], given["field"])
+            return HomeLink(Box(given["code"]), given.get("shape"), self.llm)
+        return WebLink(given["address"], given["key"], given["header"], given.get("shape"), self.llm)
 
     def new_code(self, user: dict) -> str:
         """For connect.py on this person's computer. It stays the same until an agent uses it."""
@@ -154,13 +155,13 @@ class MyAgents:
             for box in [*self.new_codes.values(), *(link.box for link in links if isinstance(link, HomeLink))]:
                 if secrets.compare_digest(box.code.encode(), code.encode()):
                     return box
-        if any(json.loads(row["profile"])["link"].get("code") == code for row in self.db.all("SELECT profile FROM agents WHERE paused AND NOT helper")):
-            return Box(code)  # A paused agent gets no work, but its connector may stay open.
+        if any(json.loads(row["profile"])["link"].get("code") == code for row in self.db.all("SELECT profile FROM agents WHERE NOT helper")):
+            return Box(code)  # Paused, or the app is just starting. There is no work now, but the connector may stay open.
         raise Refused(404, "This code is not known")
 
     def _complete(self, user: dict, given: dict, old: dict | None = None) -> tuple[dict, Link]:
         """Check what a person typed about the connection. A key that is left out stays as it was."""
-        given = {field: given[field].strip() for field in ("where", "address", "key", "header", "field")}
+        given = {field: given[field].strip() for field in ("where", "address", "key", "header")}
         if given["header"] and not re.fullmatch(HEADER, given["header"], re.I):
             raise Refused(422, "This header name can't be used for the access key")
         if not re.fullmatch(r"[ -~]*", given["key"]):
@@ -168,22 +169,25 @@ class MyAgents:
         if given["where"] == "home":
             same = old and old["where"] == "home"
             code = old["code"] if same else self.new_code(user)
-            return {"where": "home", "code": code, "field": given["field"]}, HomeLink(self.box(code), given["field"])
+            box = self.box(code)
+            return {"where": "home", "code": code}, HomeLink(box, old.get("shape") if same else self.shapes.get(code), self.llm)
         if old and old["where"] == "online" and not given["key"] and given["address"] == old["address"]:
             given["key"] = old["key"]
-        return given, self._link(given)
+        same = old and old["where"] == "online" and given["address"] == old["address"]
+        return given, self._link(given | {"shape": old.get("shape") if same else self.shapes.get(given["address"])})
 
     def check(self, user: dict, given: dict, agent_id: str = "") -> str:
         """Send a short message, and return what the agent said."""
         old = json.loads(self._own(user, agent_id)["profile"])["link"] if agent_id else None
         return self._hello(self._complete(user, given, old)[1])
 
-    @staticmethod
-    def _hello(link: Link) -> str:
+    def _hello(self, link: Link) -> str:
         try:
-            return link.hello()[:500]
+            said = link.hello()[:500]
         except NotReached as problem:
             raise Refused(409, f"{problem}.") from None
+        self.shapes[link.box.code if isinstance(link, HomeLink) else link.address] = link.shape  # So adding it does not search again.
+        return said
 
     def add_own(self, user: dict, given: dict) -> str:
         name = given["name"].strip()
@@ -194,6 +198,7 @@ class MyAgents:
         self._require_room(user)
         saved, link = self._complete(user, given["link"])
         self._hello(link)
+        saved["shape"] = link.shape
         agent_id = self.add(user, {"name": name, "about": given["about"], "skills": given["skills"], "owner": user["name"], "allowed": DO_ALL, "link": saved}, link=link)
         self._code_is_used(user, link)
         return agent_id
@@ -226,8 +231,9 @@ class MyAgents:
         profile, agent = self._running(user, agent_id)
         saved, link = self._complete(user, given["link"], profile["link"])
         moved = any(saved.get(part) != profile["link"].get(part) for part in ("where", "address", "code"))
-        if saved != profile["link"]:
+        if saved != {part: value for part, value in profile["link"].items() if part not in ("shape", "field")}:
             self._hello(link)
+        saved["shape"] = link.shape
         about, skills = given["about"], given["skills"]
         with self.lock:
             before, agent.link = agent.link, link
@@ -316,7 +322,7 @@ class MyAgents:
                     more["note"] = for_people(running.note)
                 elif row and not row["helper"]:
                     link = json.loads(row["profile"])["link"]
-                    more |= {"link": {part: value for part, value in link.items() if part != "key"} | {"has_key": bool(link.get("key"))},
+                    more |= {"link": {part: value for part, value in link.items() if part not in ("key", "shape", "field")} | {"has_key": bool(link.get("key"))},
                              "tests": self._tests(agent, running)}
                     if not agent["verified"] and all(test["state"] == "failed" for test in more["tests"]):
                         more["note"] = more["tests"][0]["why"].rstrip(".")

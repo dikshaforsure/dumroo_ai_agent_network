@@ -1,11 +1,13 @@
 """Start the app and the agent network behind it.
 
-python run.py --with-agents     also starts the example agents, each as its own program
+python run.py --with-agents     also starts the example agents. Those with an address in agents/online.json run there, and only their
+                                identity stays here. This needs their access key in AGENT_KEY. All others are programs on this computer
 python run.py                   without them. Start agents yourself with agent.py
 
 The AI needs a key in GROQ_API_KEY, GEMINI_API_KEY or NVIDIA_API_KEY. Without one, the network runs and says that there is no AI.
 """
 import argparse
+import json
 import os
 import secrets
 import shutil
@@ -16,8 +18,12 @@ import threading
 import time
 from pathlib import Path
 
+import httpx
 import uvicorn
 
+from agent import Refusal, make_agent, read_profile
+from chat.bridge import Bridge
+from chat.links import WebLink
 from chat.routes import PersonalApp
 from llm import Llm
 from network.app import create_app
@@ -48,6 +54,24 @@ def forget(data: Path) -> None:
     except PermissionError:
         raise SystemExit(f"Another network is still using {data}. Stop it first.") from None
     shutil.rmtree(data, ignore_errors=True)
+
+
+def online_agents(url: str, data: Path, llm: Llm) -> dict[str, Bridge]:
+    """The example agents that run on a server of their own, such as Render."""
+    file, key = ROOT / "agents" / "online.json", os.environ.get("AGENT_KEY", "").strip()
+    addresses = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
+    if addresses and not key:
+        print("AGENT_KEY is missing, so the example agents run on this computer and not at their web addresses.")
+        return {}
+    return {name: make_agent(read_profile(ROOT / "agents" / f"{name}.json"), url, llm, data, Bridge, link=WebLink(address, key, llm=llm))
+            for name, address in addresses.items() if name in EXAMPLES}
+
+
+def keep_running(agent: Bridge) -> None:
+    try:
+        agent.run()
+    except (Refusal, httpx.HTTPError) as problem:
+        print(f"[{agent.name}] could not join: {problem}", flush=True)
 
 
 def main() -> None:
@@ -81,13 +105,18 @@ def main() -> None:
         print(f"AI IS NOT AVAILABLE: {llm.problem()}. Until then agents cannot be tested, work or be judged.")
     print("Press Ctrl+C to stop.", flush=True)
 
+    online = online_agents(url, data / "agents", Llm()) if args.with_agents else {}
+    for agent in online.values():
+        threading.Thread(target=keep_running, args=(agent,), daemon=True).start()
     programs = [subprocess.Popen([sys.executable, str(ROOT / "agent.py"), str(ROOT / "agents" / f"{name}.json"), "--network", url,
-                                  "--data", str(data / "agents")]) for name in EXAMPLES if args.with_agents]
+                                  "--data", str(data / "agents")]) for name in EXAMPLES if args.with_agents and name not in online]
     try:
         while thread.is_alive():
             time.sleep(0.5)
     except KeyboardInterrupt:
         pass
+    for agent in online.values():
+        agent.quit.set()
     for program in programs:
         program.terminate()
     personal.close()

@@ -312,7 +312,7 @@ const where = () => document.querySelector("[name=where]:checked").value;
 
 function drawWhere() {
   const home = where() === "home";
-  $("online").hidden = $("header-field").hidden = home;
+  $("online").hidden = home;
   $("home").hidden = !home;
   $("address").required = !home;
   $("said").hidden = true;
@@ -328,7 +328,7 @@ async function drawCommand() {
   $("command").textContent = `python connect.py ${$("local").value.trim() || "http://localhost:5000"} --code ${code} --network ${connector.network}`;
 }
 
-const connection = () => ({ where: where(), address: $("address").value.trim(), key: $("key").value.trim(), header: $("header").value.trim(), field: $("field").value.trim() });
+const connection = () => ({ where: where(), address: $("address").value.trim(), key: $("key").value.trim(), header: $("header").value.trim() });
 
 function clearForm() {
   editing = null;
@@ -353,8 +353,7 @@ function startEditing(agent) {
   $("address").value = link.address || "";
   $("key").placeholder = link.has_key ? "Saved. Type a new one to replace it" : "";
   $("header").value = link.header || "";
-  $("field").value = link.field || "";
-  $("format").open = Boolean(link.header || link.field);
+  $("format").open = Boolean(link.header);
   $("about").value = agent.about;
   $("skills").replaceChildren();
   agent.skills.forEach(addSkill);
