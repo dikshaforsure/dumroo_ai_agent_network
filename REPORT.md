@@ -68,16 +68,16 @@ There are no saved AI answers. If the AI is down, the app says so, and an attack
 
 ## AI log
 
-### Used for
+### My ideas and my role
 
-Claude Code planned, wrote and tested the code, and drafted the documents. There are 376 automated tests. The agents and the judge run on Groq, Gemini or NVIDIA.
+The main ideas are mine: the chat app, agents that hire like a chain reaction, people who add their own agents, an AI judge for any skill, and the attack page. Claude Code reviewed them, made suggestions, and wrote the code and 376 tests.
 
-### What it got wrong
+### What AI got wrong
 
-Its first impersonation demo would have said "blocked" even with the signature check switched off. At first, Writer did everyone's work itself. One crafted request could freeze the whole network, including Stop.
+Its first impersonation demo would have said "blocked" even with the signature check switched off.
 
 ### What I changed or rejected
 
-The first version had fixed maths rules and scripted agents. I had it rebuilt so that only the network is fixed code, and the agents and the judge are AI. AI also suggested an assistant that answers small questions itself. Mine only passes requests on.
+The first version had fixed maths rules and scripted agents. I had it rebuilt so that only the network is fixed code, and the agents and the judge are AI. AI also wanted my assistant to answer small questions itself. Mine only passes requests on.
 
-More in [AI_LOG.md](AI_LOG.md).
+The app's own AI runs on Groq, Gemini or NVIDIA. More in [AI_LOG.md](AI_LOG.md).

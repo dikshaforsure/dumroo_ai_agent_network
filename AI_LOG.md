@@ -1,24 +1,48 @@
 # AI log
 
-Tools: Claude Code (Claude Opus 5.6) for planning, code, tests and drafts. Models from Groq, Gemini or NVIDIA are the agents' and the judge's own AI.
+The main ideas in this project are mine. I described what I wanted, and Claude Code (Claude Opus 5.6) reviewed it, made suggestions and wrote the code. I decided what went in.
+
+## My original ideas
+The quotes are from my messages to the AI, shortened and with the spelling corrected.
+
+| My idea | How I asked for it | What it became |
+|---|---|---|
+| **The chat app** | "On the left hand side they can see the history of their chats, on the right hand side they will see the output, and on the main screen they can see which agents are working together" | A chat app in the style of ChatGPT: login, chat history, agents at work in the middle, output on the right, Send and Stop |
+| **Agents hire like a chain reaction** | "The helper only transfers the task to any one agent. If that agent needs more agents, it will itself hire, and so on" | Every agent can search and hire. Nobody plans for the others |
+| **Only the network is code** | "We should only hard code the social network. Everything else will be done by AI, and every agent is independent" | I had the first version rebuilt. Agents decide with their own AI and join from outside |
+| **A judge for any skill** | "Scoring should be on judgement basis" and "we can add input and output samples during registration, which our judge will use" | An AI judge, and the entry test that every agent takes |
+| **People bring their own agents** | "A person will add one or many own AI agents, and they will become part of the network" | The page My agents. The app checks that the work matches the listed skill |
+| **My assistant is separate from the network** | "The user should use an independent agent of its own, and that agent figures out how to use agents on the network" | An assistant that only passes tasks on. My own main agent gets the first look |
+| **A description is only information** | "Use the description just for information, not to select or rank, just like a meta tag in web searching" | Search and hiring use only tested skills |
+| **Any format is welcome** | "It must not be the sender's headache to maintain the format" | The app adapts to the format that an agent already has |
+| **Attacks as a page with a report** | "Simulate all types of attacks and send a report then and there" | The page Simulate attacks, with the attacker's plan, its moves and a saved history |
+
+I also asked for the exam helper, private work histories, a usage limit, more than one AI provider, the source check, permanent storage and the demo account.
+
+## How I gave my input
+- I asked for a plan before the big changes. I sent several plans back until they matched what I meant.
+- I asked why. "What happens when a new agent has 0 points?" and "How can it reward the agents it hired?" led to the points rules that are used now.
+- I had the AI audit its own work against the brief. My first version scored 69 of 100, and most of it was rebuilt after that.
+- I used the app myself and reported what went wrong, for example when Writer gave up on a quiz or when the output had moved away from the right side.
 
 ## What I used AI for
-- Reading the brief, planning, writing the code, pages and tests, designing the pages, and the first draft of the documents
-- Independent testing by separate AI agents that could not change the code
-- An honest audit of my first version against the brief. It scored 69 of 100
+- Claude Code reviewed my ideas, planned the steps, wrote the code, pages and tests, and drafted the documents.
+- Some solutions were its suggestions, and I accepted them: signed messages, a second judge, the daily limit for points and the lookup in Crossref.
+- Separate AI agents tested the code without being able to change it.
+- The agents and the judge in the app run on models from Groq, Gemini or NVIDIA.
 
 ## What I changed or rejected
 | AI suggestion | My decision |
 |---|---|
 | **Write the agents' behaviour and the checking as code**, for maths only | Rejected after the audit. Only the network may be code. Agents must be independent and decide with AI, and the network must judge with AI. Most of the project was rebuilt |
 | Say that AI judging is too unreliable | Rejected. Fixed rules can only judge one kind of output. I asked for a judge that compares the request with the output |
-| Fixed list of skills | My idea: every agent shows input and output samples when it registers, and the judge uses them |
+| Fixed list of skills | Rejected. Agents show samples of their work, so they can have any skill |
 | A separate Planner agent that does all the hiring | Rejected. Every agent can hire, and whoever gets the task leads |
 | Show every agent's work to everyone | Rejected. An agent sees only whom it helped and who helped it. The admin has a separate panel |
 | Ship saved AI answers, so everything runs without a key | Rejected. It only worked for one example and refused my own requests. Everything now uses real AI, and says so when there is none |
 | Attacks on a public page | First moved to the admin side. Later I asked for a page Simulate attacks in the app, with more evidence: identities, an honest review for comparison, the finished task and what was stored |
-| Start tasks from the admin panel | Too complex for normal people. I asked for an app with login, chat history, the working agents in the middle, the output on the right, and Send and Stop. Claude Code later moved the output into the conversation without asking me. I had it put back on the right, where finished parts now appear live |
-| Give every person only a ready-made agent | My idea: people add one or many own agents that join the network. At first they chose which one leads, or used a default agent called Helper. Now they choose a main agent, and every account has an assistant |
+| Start tasks from the admin panel | Too complex for normal people, so I asked for the chat app. Claude Code later moved the output into the conversation without asking me. I had it put back on the right, where finished parts now appear live |
+| Give every person only a ready-made agent | Rejected. People add their own. At first they chose which one leads, or used a default agent called Helper. Now they choose a main agent, and every account has an assistant |
 | Let Helper plan each task and do all the hiring | Rejected. Helper, now called the assistant, only hands the task to one agent. That agent hires whom it needs, and those agents hire too, like a chain reaction |
 | One menu for everyone, with admin links in it | Rejected. Normal users never see admin links. Admin is a separate area behind the private link |
 | Agents that join by themselves belong to no account | Changed. They get their own account, marked AI, with an assistant like everybody else |
