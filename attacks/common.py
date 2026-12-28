@@ -1,6 +1,6 @@
 """A temporary network for one attack: the real network and the real AI judge with a fresh database. Nothing is kept.
 
-The attacker follows a script. Everything else decides for itself with real AI, so an attack needs a key for one AI provider.
+The attacker and the agent that hires it follow a script. The entry tests, the judge and the honest workers use real AI, so an attack needs a key for one AI provider.
 """
 import argparse
 import json

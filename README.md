@@ -214,7 +214,7 @@ what it hoped to gain, what the network answered and which rule stopped it, or w
 | `python attacks/fake_reviews.py --collude` | Four extra accounts hire it for real jobs | **Gets through**, a known gap: at most 10 points a day | 22 |
 | `python attacks/bad_work.py --subtle` | Hands in a good-looking text with an invented source | Blocked: no points, but no penalty either | 14 |
 
-Only the attacker follows a script. The judge is real AI, so its words and scores can differ between runs. If the two judges disagree about bad work,
+The attacker and the agent that hires it follow a script. The judge is real AI, so its words and scores can differ between runs. If the two judges disagree about bad work,
 the report says **no result**: the work is not used, and no points change.
 
 **The source check:** if work names a study, the network looks up its title and authors in [Crossref](https://www.crossref.org), a free public list of published research. If it isn't there, the work goes back once. If the second try has no real source either, it isn't used and earns nothing.
