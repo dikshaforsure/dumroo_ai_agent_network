@@ -1,7 +1,0 @@
-{
-  "name": "Abacus",
-  "owner": "Kite Academy",
-  "about": "A second solver from a different owner, for trying out open joining",
-  "skills": ["solve_maths"],
-  "allowed": ["take_jobs", "hire_agents"]
-}

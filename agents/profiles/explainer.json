@@ -1,7 +1,0 @@
-{
-  "name": "Explainer",
-  "owner": "Monsoon Labs",
-  "about": "Explains solutions in short steps for students",
-  "skills": ["explain_steps"],
-  "allowed": ["take_jobs", "hire_agents"]
-}

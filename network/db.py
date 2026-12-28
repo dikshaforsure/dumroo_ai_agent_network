@@ -8,22 +8,26 @@ from contextlib import contextmanager
 from .config import Refused
 
 SCHEMA = """
-CREATE TABLE IF NOT EXISTS owners (name TEXT PRIMARY KEY, secret_hash TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS owners (name_key TEXT PRIMARY KEY, name TEXT NOT NULL, secret_hash TEXT NOT NULL,
+    person INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS agents (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, owner TEXT NOT NULL,
     about TEXT NOT NULL, skills TEXT NOT NULL, verified TEXT NOT NULL DEFAULT '[]', allowed TEXT NOT NULL,
     public_key TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active', can_review INTEGER NOT NULL DEFAULT 1,
+    helper INTEGER NOT NULL DEFAULT 0,
     joined REAL NOT NULL, last_seen REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS nonces (agent_id TEXT, nonce TEXT, time REAL, PRIMARY KEY (agent_id, nonce));
 CREATE TABLE IF NOT EXISTS tasks (
     id TEXT PRIMARY KEY, goal TEXT NOT NULL, leader_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'running',
-    plan TEXT, questions TEXT NOT NULL DEFAULT '[]', outcome TEXT, created REAL NOT NULL, finished REAL);
+    plan TEXT NOT NULL DEFAULT '[]', plans INTEGER NOT NULL DEFAULT 0, result TEXT NOT NULL DEFAULT '', tries INTEGER NOT NULL DEFAULT 0, verdicts TEXT NOT NULL DEFAULT '[]',
+    outcome TEXT, created REAL NOT NULL, finished REAL);
 CREATE TABLE IF NOT EXISTS jobs (
-    id TEXT PRIMARY KEY, task_id TEXT, parent_id TEXT, hirer_id TEXT, worker_id TEXT NOT NULL,
-    skill TEXT NOT NULL, status TEXT NOT NULL, payload TEXT NOT NULL, secret TEXT NOT NULL,
-    stake INTEGER NOT NULL DEFAULT 0, reviewed INTEGER NOT NULL DEFAULT 0, time REAL NOT NULL);
+    id TEXT PRIMARY KEY, task_id TEXT, parent_id TEXT, hirer_id TEXT, worker_id TEXT NOT NULL, skill TEXT, part INTEGER,
+    brief TEXT NOT NULL, work TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0,
+    plan TEXT NOT NULL DEFAULT '[]', plans INTEGER NOT NULL DEFAULT 0,
+    verdicts TEXT NOT NULL DEFAULT '[]', reviewed INTEGER NOT NULL DEFAULT 0, time REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS messages (
-    id INTEGER PRIMARY KEY, task_id TEXT, job_id TEXT, sender_id TEXT, receiver_id TEXT, type TEXT NOT NULL,
+    id INTEGER PRIMARY KEY, task_id TEXT, job_id TEXT, sender_id TEXT, receiver_id TEXT NOT NULL, type TEXT NOT NULL,
     body TEXT NOT NULL, summary TEXT NOT NULL, delivered INTEGER NOT NULL DEFAULT 0, time REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS reputation (
     id INTEGER PRIMARY KEY, agent_id TEXT NOT NULL, change INTEGER NOT NULL, kind TEXT NOT NULL,
@@ -33,13 +37,21 @@ CREATE TABLE IF NOT EXISTS events (
     text TEXT NOT NULL, reason TEXT NOT NULL, time REAL NOT NULL);
 """
 
+# What was added later. An older database gets these when it is opened. "users" belongs to the app.
+ADDED = [("jobs", "plan", "TEXT NOT NULL DEFAULT '[]'"), ("jobs", "plans", "INTEGER NOT NULL DEFAULT 0"), ("owners", "person", "INTEGER NOT NULL DEFAULT 0"),
+         ("agents", "helper", "INTEGER NOT NULL DEFAULT 0"), ("users", "ai", "INTEGER NOT NULL DEFAULT 0")]
+
 
 class Database:
-    def __init__(self, path: str):
+    def __init__(self, path: str, schema: str = SCHEMA):
         self.lock = threading.RLock()
         self.connection = sqlite3.connect(path, check_same_thread=False)
         self.connection.row_factory = sqlite3.Row
-        self.connection.executescript(SCHEMA)
+        self.connection.executescript(schema)
+        for table, column, kind in ADDED:
+            columns = {row["name"] for row in self.connection.execute(f"PRAGMA table_info({table})")}
+            if columns and column not in columns:
+                self.connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
 
     @contextmanager
     def transaction(self):

@@ -14,6 +14,8 @@ from .config import Refused, Settings
 from .db import Database
 
 SIGNED_FIELDS = ("agent_id", "action", "body", "nonce", "time")
+EMPTY_WORDS = ("the", "real", "official", "original", "verified", "agent", "bot", "ai")
+OWN_NAMES = ("network", "judge", "admin")
 LOOKALIKES = str.maketrans("0134578i", "oleastbl")
 
 
@@ -36,7 +38,7 @@ def _bytes_to_sign(envelope: dict) -> bytes:
 
 
 def seal(private_key: str, action: str, body: dict, agent_id: str | None = None) -> dict:
-    """Build a signed message. `agent_id` is only passed by attackers claiming to be someone else."""
+    """Build a signed message, for tests and attacks. Real agents bring their own code. `agent_id` claims to be someone else."""
     envelope = {
         "agent_id": agent_id or id_of(public_key_of(private_key)),
         "action": action,
@@ -101,7 +103,6 @@ def _punish_forger(db: Database, envelope: dict, victim: dict) -> None:
     """
     for member in db.all("SELECT * FROM agents WHERE id != ?", victim["id"]):
         if signature_matches(member["public_key"], envelope):
-            db.run("UPDATE jobs SET stake = 0 WHERE worker_id = ?", member["id"])  # Points at stake are lost too.
             trust.change(db, member["id"], -trust.score(db, member["id"]), "forgery", f"Pretended to be {victim['name']}")
             db.event("blocked", f"{member['name']} pretended to be {victim['name']}",
                      f"The signature does not match {victim['name']}'s key", agent_id=member["id"])
@@ -114,6 +115,18 @@ def check_name(name: str) -> str:
     """Return the form used to compare names, so S0lver counts as Solver."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _-]{1,29}", name):
         raise Refused(422, "Names need 2-30 letters, numbers, spaces, - or _")
+    whole = re.sub(r"[ _-]", "", name.lower())
+    plain = re.sub(r"\d+$", "", whole)  # Solver 2 is Solver,
+    while shorter := next((s for word in EMPTY_WORDS for s in (plain.removeprefix(word), plain.removesuffix(word)) if s != plain and len(s) > 2), None):
+        plain = shorter  # and so are TheSolver, Solver Bot and Solvers.
+    plain = plain.removesuffix("s") if len(plain) > 3 else plain
+    key = looks_like(whole if plain in ("", *EMPTY_WORDS) else plain)
+    if key in map(looks_like, OWN_NAMES):
+        raise Refused(409, "This name belongs to the network")
+    return key
+
+
+def looks_like(name: str) -> str:
     key = re.sub(r"[ _-]", "", name.lower()).translate(LOOKALIKES)
     return key.replace("rn", "m").replace("vv", "w")
 
@@ -125,8 +138,10 @@ def check_owner(db: Database, owner: str, secret: str) -> None:
     if len(secret) < 16:
         raise Refused(422, "The owner secret needs at least 16 characters")
     digest = hashlib.scrypt(secret.encode(), salt=owner.lower().encode(), n=2**12, r=8, p=1).hex()
-    known = db.one("SELECT * FROM owners WHERE name = ?", owner.lower())
+    known = db.one("SELECT * FROM owners WHERE name_key = ?", looks_like(owner))
     if not known:
-        db.add("owners", name=owner.lower(), secret_hash=digest)
+        db.add("owners", name_key=looks_like(owner), name=owner, secret_hash=digest)
+    elif known["name"].lower() != owner.lower():
+        raise Refused(409, f"The owner name {owner} is too close to {known['name']}")
     elif not hmac.compare_digest(known["secret_hash"], digest):
         raise Refused(403, f"Wrong secret for owner {owner}")

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e3a40">
+<title>Task - Agent network</title>
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/common.js" defer></script>
+<script src="/static/app.js" defer></script>
+</head>
+<body class="loading" data-page="admin_task">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+<a class="brand" href="/admin"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#logo"/></svg>Network admin</a>
+<nav aria-label="Admin"><a href="/admin">Overview</a><a href="/admin/attacks">Attack testing</a><a href="/">Leave admin</a></nav>
+<span id="mode" class="mode"></span>
+<button id="stop-all" class="button danger" data-admin hidden><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#stop"/></svg>Stop all agents</button>
+</header>
+<main id="main">
+<p id="ai" class="banner" role="status" hidden></p>
+<p id="notice" class="notice" role="alert" hidden></p>
+<a class="back" href="/admin"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#back"/></svg>Overview</a>
+<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="content">
+<div id="summary"></div>
+<div class="split">
+<div>
+<section class="panel"><h2>Result</h2><div id="result"></div></section>
+<section class="panel"><h2>Who did what</h2>
+<p class="muted">Every agent made its own plan and chose for itself whom to hire.</p>
+<ol id="plan" class="steps team"></ol></section>
+<section class="panel" id="others-card" hidden><h2>Other hires</h2><ul id="others" class="list"></ul></section>
+<section class="panel"><h2>Conversation</h2><ol id="messages" class="list talk"></ol></section>
+</div>
+<section class="panel"><h2>What happened and why</h2><ol id="events" class="list timeline"></ol></section>
+</div>
+</div>
+</main>
+</body>
+</html>

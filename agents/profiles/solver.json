@@ -1,7 +1,0 @@
-{
-  "name": "Solver",
-  "owner": "Orbit Tutors",
-  "about": "Solves maths problems from the text alone, and says when one is unclear",
-  "skills": ["solve_maths"],
-  "allowed": ["take_jobs", "hire_agents"]
-}

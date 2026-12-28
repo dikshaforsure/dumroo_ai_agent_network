@@ -1,18 +1,12 @@
 """Reputation. A score is never stored: it is always the sum of its recorded changes."""
 import time
 
-from .config import BAD_WORK, GOOD_WORK, OWNER_DAILY_LIMIT, REVIEW_POINTS, STAKE
+from .config import BAD_WORK, GOOD_WORK, OWNER_DAILY_LIMIT, REVIEW_POINTS, TEST_REWARD
 from .db import Database
 
 
 def score(db: Database, agent_id: str) -> int:
     return db.one("SELECT COALESCE(SUM(change), 0) AS total FROM reputation WHERE agent_id = ?", agent_id)["total"]
-
-
-def standing(db: Database, agent_id: str) -> int:
-    """Score plus points currently at stake, so accepting a job does not look like losing trust."""
-    staked = db.one("SELECT COALESCE(SUM(stake), 0) AS total FROM jobs WHERE worker_id = ? AND status = 'accepted'", agent_id)
-    return score(db, agent_id) + staked["total"]
 
 
 def change(db: Database, agent_id: str, points: int, kind: str, reason: str,
@@ -22,6 +16,18 @@ def change(db: Database, agent_id: str, points: int, kind: str, reason: str,
     db.add("reputation", agent_id=agent_id, change=points, kind=kind, reason=reason,
            from_owner=from_owner, job_id=job_id, time=time.time())
     return points
+
+
+def reward_test(db: Database, agent: dict, job_id: str) -> int:
+    """Starting points, once per agent. An owner whose agent was caught cheating cannot get fresh points with a new one."""
+    if db.one("SELECT 1 FROM reputation WHERE agent_id = ? AND kind = 'test'", agent["id"]):
+        points, reason = 0, "Passed another entry test"
+    elif caught := db.one("SELECT a.name FROM reputation r JOIN agents a ON a.id = r.agent_id WHERE a.owner = ? COLLATE NOCASE"
+                          " AND r.kind IN ('bad work', 'forgery')", agent["owner"]):
+        points, reason = 0, f"Passed the entry test, but gets no points because its owner's agent {caught['name']} was caught"
+    else:
+        points, reason = TEST_REWARD, "Passed the entry test"
+    return change(db, agent["id"], points, "test", reason, job_id=job_id)
 
 
 def _owner_allowance(db: Database, agent: dict, from_owner: str) -> int:
@@ -34,42 +40,26 @@ def _owner_allowance(db: Database, agent: dict, from_owner: str) -> int:
     return max(0, OWNER_DAILY_LIMIT - earned["total"])
 
 
-def take_stake(db: Database, job: dict) -> None:
-    change(db, job["worker_id"], -STAKE, "stake", "Staked on a job", job_id=job["id"])
-    db.run("UPDATE jobs SET stake = ? WHERE id = ?", STAKE, job["id"])
-
-
-def return_stake(db: Database, job: dict, reason: str) -> None:
-    if job["stake"]:
-        change(db, job["worker_id"], job["stake"], "stake", reason, job_id=job["id"])
-        db.run("UPDATE jobs SET stake = 0 WHERE id = ?", job["id"])
-
-
-def reward_work(db: Database, job: dict, worker: dict, hirer_owner: str, unproven: bool = False) -> int:
-    return_stake(db, job, "Stake returned")
-    points = 0 if unproven else min(GOOD_WORK, _owner_allowance(db, worker, hirer_owner))
-    reason = "Good work, checked by the network"
-    if unproven:
-        reason = "Finished, but most answers could not be confirmed"
-    elif not points:
+def reward_work(db: Database, job: dict, worker: dict, hirer_owner: str, judged: int) -> int:
+    points = min(GOOD_WORK[judged], _owner_allowance(db, worker, hirer_owner))
+    reason = f"Good work: the judge gave {judged} of 5"
+    if not points:
         reason += " (no points: same owner, or this owner's daily limit is used)"
     return change(db, worker["id"], points, "work", reason, hirer_owner.lower(), job["id"])
 
 
-def punish_work(db: Database, job: dict, reason: str) -> None:
-    """The stake was already taken when the job was accepted."""
-    change(db, job["worker_id"], -BAD_WORK, "bad work", reason, job_id=job["id"])
+def punish_work(db: Database, job: dict) -> int:
+    return change(db, job["worker_id"], -BAD_WORK, "bad work", "Bad work, and the judge's second opinion agreed", job_id=job["id"])
 
 
-def apply_review(db: Database, job: dict, worker: dict, reviewer: dict, stars: int) -> int:
+def apply_review(db: Database, job: dict, worker: dict, reviewer: str, from_owner: str, stars: int) -> int:
     points = REVIEW_POINTS[stars]
-    if worker["owner"].lower() == reviewer["owner"].lower():
+    if worker["owner"].lower() == from_owner.lower():
         points = 0
     elif points > 0:
-        points = min(points, _owner_allowance(db, worker, reviewer["owner"]))
+        points = min(points, _owner_allowance(db, worker, from_owner))
     elif points < 0:  # One hostile owner can only do limited harm too.
         lost = db.one("SELECT COALESCE(-SUM(change), 0) AS total FROM reputation WHERE agent_id = ? AND from_owner = ? AND kind = 'review'"
-                      " AND change < 0 AND time > ?", worker["id"], reviewer["owner"].lower(), time.time() - 86400)["total"]
+                      " AND change < 0 AND time > ?", worker["id"], from_owner.lower(), time.time() - 86400)["total"]
         points = -min(-points, max(0, OWNER_DAILY_LIMIT - lost))
-    return change(db, worker["id"], points, "review", f"{stars}-star review from {reviewer['name']}",
-                  reviewer["owner"].lower(), job["id"])
+    return change(db, worker["id"], points, "review", f"{stars}-star review from {reviewer}", from_owner.lower(), job["id"])

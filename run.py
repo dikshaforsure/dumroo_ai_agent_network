@@ -1,25 +1,31 @@
-"""Start the network and its three agents.
+"""Start the app and the agent network behind it.
 
-python run.py            replay mode: saved AI answers, no key needed
-python run.py --live     real AI through Groq, needs GROQ_API_KEY
+python run.py --with-agents     also starts the example agents, each as its own program
+python run.py                   without them. Start agents yourself with agent.py
+
+The AI needs a key in GROQ_API_KEY, GEMINI_API_KEY or NVIDIA_API_KEY. Without one, the network runs and says that there is no AI.
 """
 import argparse
 import os
 import secrets
 import shutil
 import socket
+import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
 
 import uvicorn
 
-from agents.ai import Ai
-from agents.start import PROFILES, make_agent, read_profile, start
+from chat.routes import PersonalApp
+from llm import Llm
 from network.app import create_app
-from network.config import REPLAY_SEED, Settings
+from network.config import Settings
+from network.judge import Judge
 
-DATA = Path(__file__).resolve().parent / "data"
+ROOT = Path(__file__).resolve().parent
+EXAMPLES = ("writer", "solver", "explainer", "translator", "marker", "editor", "organiser")
 
 
 def take_port(port: int) -> socket.socket:
@@ -38,38 +44,29 @@ def take_port(port: int) -> socket.socket:
 def forget(data: Path) -> None:
     """Delete the history first. If another network is still using it, stop before the keys are gone."""
     try:
-        for name in ("live.db", "replay.db"):
-            (data / name).unlink(missing_ok=True)
+        (data / "network.db").unlink(missing_ok=True)
     except PermissionError:
         raise SystemExit(f"Another network is still using {data}. Stop it first.") from None
-    for name in ("keys", "owners"):
-        shutil.rmtree(data / name, ignore_errors=True)
+    shutil.rmtree(data, ignore_errors=True)
 
 
 def main() -> None:
     options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    options.add_argument("--live", action="store_true", help="use Groq")
-    options.add_argument("--replay", action="store_true", help="use saved answers (the default)")
+    options.add_argument("--with-agents", action="store_true", help="also start the example agents")
     options.add_argument("--fresh", action="store_true", help="forget all agents, tasks and points first")
     options.add_argument("--port", type=int, default=8000)
-    options.add_argument("--data", type=Path, default=DATA, help="folder for the database and keys")
-    options.add_argument("--pace", type=float, default=2, help="seconds each replayed AI answer takes")
+    options.add_argument("--data", type=Path, default=ROOT / "data", help="folder for the database and keys")
     args = options.parse_args()
-    if args.live and args.replay:
-        options.error("choose --live or --replay, not both")
-    mode = "live" if args.live else "replay"
-    ai = Ai(args.live, pace=args.pace)
+    llm = Llm()
 
     listener = take_port(args.port)
+    data = args.data
     if args.fresh:
-        forget(args.data)
-    args.data.mkdir(parents=True, exist_ok=True)
-
-    token = secrets.token_urlsafe(24)
-    # Replay uses a fixed set of test questions. Live makes new ones every time.
-    seed = None if args.live else REPLAY_SEED
-    app = create_app(Settings(str(args.data / f"{mode}.db"), token, mode, test_seed=seed))
-    url = f"http://127.0.0.1:{args.port}"
+        forget(data)
+    data.mkdir(parents=True, exist_ok=True)
+    token, url = secrets.token_urlsafe(24), f"http://127.0.0.1:{args.port}"
+    app = create_app(Settings(str(data / "network.db"), token), Judge(llm))
+    personal = PersonalApp(app, url, data, Llm())
     server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
     thread = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
     thread.start()
@@ -77,24 +74,23 @@ def main() -> None:
         if not thread.is_alive():
             raise SystemExit("The web server could not start.")
         time.sleep(0.1)
+    personal.start()
+    print(f"The app is running. Open {url}")
+    print(f"To see everything, stop any agent or test attacks, use this private admin link: {url}/admin#admin={token}")
+    if llm.problem():
+        print(f"AI IS NOT AVAILABLE: {llm.problem()}. Until then agents cannot be tested, work or be judged.")
+    print("Press Ctrl+C to stop.", flush=True)
 
-    agents = [make_agent(read_profile(path), url, ai, args.data) for path in sorted(PROFILES.glob("*.json"))]
-    for agent in agents:
-        start(agent)
-    print(f"Agent network is running in {mode.upper()} mode.")
-    print(f"Open this private admin link: {url}/#admin={token}")
-    print("Press Ctrl+C to stop. The agents are taking their entry tests.")
-    told = False
+    programs = [subprocess.Popen([sys.executable, str(ROOT / "agent.py"), str(ROOT / "agents" / f"{name}.json"), "--network", url,
+                                  "--data", str(data / "agents")]) for name in EXAMPLES if args.with_agents]
     try:
         while thread.is_alive():
-            if not told and all(agent.ready.is_set() for agent in agents):
-                print("All agents are ready for a task.")
-                told = True
             time.sleep(0.5)
     except KeyboardInterrupt:
         pass
-    for agent in agents:
-        agent.quit.set()
+    for program in programs:
+        program.terminate()
+    personal.close()
     server.should_exit = True
     thread.join(5)
 

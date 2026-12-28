@@ -1,5 +1,7 @@
 cryptography==51.0.1
 fastapi==0.169.0
 httpx==0.29.0
+openpyxl==3.1.5
+pypdfium2==5.16.1
 pytest==9.2.0
 uvicorn==0.58.0

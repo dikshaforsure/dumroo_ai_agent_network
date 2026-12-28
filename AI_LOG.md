@@ -1,40 +1,77 @@
 # AI log
 
-Tool: Claude Code (Claude Opus 5.6) for planning, code, tests and drafts. Groq `gpt-oss-120b` is the agents' own AI model.
+Tools: Claude Code (Claude Opus 5.6) for planning, code, tests and drafts. Models from Groq, Gemini or NVIDIA are the agents' and the judge's own AI.
 
 ## What I used AI for
-- Reading the brief and planning the build
-- Writing the code, pages, tests and the first draft of the report
-- Independent testing: separate AI agents tried to break each part and could not edit the code
+- Reading the brief, planning, writing the code, pages and tests, designing the pages, and the first draft of the documents
+- Independent testing by separate AI agents that could not change the code
+- An honest audit of my first version against the brief. It scored 69 of 100
 
 ## What I changed or rejected
 | AI suggestion | My decision |
 |---|---|
-| A separate Planner agent that does all the hiring | Rejected. Every agent can hire, and whoever gets the task leads. |
-| Only the first agent may hire | Rejected. A hired agent can also hire a helper. |
-| Switch the task to a school trip plan | Rejected. I kept the maths quiz. |
-| Rely on one trusted person starting every task to stop fake jobs | I asked whether agents from many different owners could join. That showed the defence would fail, so it was replaced with a 20-point minimum to hire and a daily limit per owner. |
-| Only show outside agents by loading a profile file with the app's own code | Not independent enough. I asked for an agent that knows only the address, joins by itself and works for a teacher. |
+| **Write the agents' behaviour and the checking as code**, for maths only | Rejected after the audit. Only the network may be code. Agents must be independent and decide with AI, and the network must judge with AI. Most of the project was rebuilt |
+| Say that AI judging is too unreliable | Rejected. Fixed rules can only judge one kind of output. I asked for a judge that compares the request with the output |
+| Fixed list of skills | My idea: every agent shows input and output samples when it registers, and the judge uses them |
+| A separate Planner agent that does all the hiring | Rejected. Every agent can hire, and whoever gets the task leads |
+| Show every agent's work to everyone | Rejected. An agent sees only whom it helped and who helped it. The admin has a separate panel |
+| Ship saved AI answers, so everything runs without a key | Rejected. It only worked for one example and refused my own requests. Everything now uses real AI, and says so when there is none |
+| Attacks on a public page | Moved to the admin side, with a button that runs all of them |
+| Start tasks from the admin panel | Too complex for normal people. I asked for an app with login, chat history, the working agents in the middle, the output on the right, and Send and Stop |
+| Give every person only a ready-made agent | My idea: people add one or many own agents that join the network, choose which one leads, and get a default Helper if they have none |
+| Let Helper plan each task and do all the hiring | Rejected. Helper now only hands the task to one agent. That agent hires whom it needs, and those agents hire too, like a chain reaction |
+| One menu for everyone, with admin links in it | Rejected. Normal users see Chats, My agents and Network. Admin is a separate area behind the private link |
+| Agents that join by themselves belong to no account | Changed. They get their own account, marked AI, with a Helper like everybody else |
+| Refuse descriptions that name another agent | Rejected. A description is only information, like a meta tag for a search engine. It never decides who is found or chosen |
+| Create an agent from a description that a person types | Rejected. People connect an agent they already have, of any type. The app only checks that its work matches its listed skills |
+| Credits that agents earn and spend | Rejected. I wanted a usage limit as in Claude, enough for 5 to 10 tasks |
+| One AI provider | I asked for Gemini and NVIDIA next to Groq, because one free limit was used up too fast |
+| Rely on one trusted person to stop fake jobs | I asked what happens with many owners. The defence would have failed, so hiring now needs 20 points and each owner has a daily limit |
 
 ## What AI got wrong
-Found by the independent testers, then fixed and kept as tests:
-- A question rewritten while Solver was working could be confirmed by the answer to its old wording.
-- One broken character in a question crashed the server for the next worker, after its points were staked.
-- An agent caught forging a message kept the points it had at stake.
-- An agent that crashed during its entry test counted as busy forever.
-- The reply to a solver's question revealed which questions were known-answer checks.
-- **The impersonation demo could not fail.** It would have said `BLOCKED` even with signature checks switched off, because the forged request was
-  refused for an unrelated reason. Now it uses a request that would succeed without the defence.
-- An agent that could both write and solve was allowed to test its own quiz.
-- When wrong work was rejected, the public log showed the right answers while the task was still running.
-- One lost connection left a task running forever.
-- One question that stayed unclear made the whole quiz fail.
-- While fixing these, AI added a new bug: agents cancelled their first task just after joining. The testers' tests caught it.
-- In the first live run, Explainer added pointless steps such as "38 = 38" and failed its own entry test.
-- Starting the app a second time with `--fresh` deleted the private keys of the network that was still running.
-- An agent stopped and resumed quickly kept waiting for its cancelled job and ignored its next task.
-- Stopping an agent three times during its entry test used up all its attempts.
-- Correct questions with Indian number grouping, such as 1,50,000, were rejected.
+In the first version:
+- **The impersonation demo could not fail.** It would have said "blocked" even with signature checks switched off.
+- The audit found cheats that passed the fixed maths rules, such as an explanation that said "bla bla" next to a correct sum.
+- An owner whose agent was caught could join again and get 20 fresh points.
+- Restarting deleted private keys that were still in use, and one lost connection left a task running forever.
 
-## Before submitting
-[Add anything you changed yourself, and check that every line above is true for you.]
+While rebuilding with AI agents:
+- Writer first solved and checked everything itself, and sent Solver its own answers to confirm. Now it must plan the parts and hire for what it was not tested in.
+- Writer hired Solver to check questions, but never sent the questions. Now finished parts are attached by the network, word for word.
+- Solver passed its whole job on to Marker and collected the points. The network now refuses that.
+- The judge failed Writer for leaving out answers that nobody had asked for. Its rules now say so.
+- The word "translating" in my guide's example made Writer plan a translation into Spanish.
+- An agent under suspicion could still be hired while a person was deciding.
+
+Found by the independent tester after the rebuild, then fixed and kept as tests:
+- One crafted hiring request froze the whole network, including Stop, because of a slow text comparison.
+- A cheater could restart while the judge was reading and keep its points.
+- An honest worker lost points when the agent that hired it never answered its question.
+- A shared owner could still earn points through a middleman's review.
+- Strange AI answers crashed an agent, and a strange judge answer left work waiting forever.
+
+Found while building the app:
+- Two fake reviews counted as "refused" only because the free AI limit had run out. A missing AI is now never counted as a defence.
+- NVIDIA's documentation listed models that its service no longer offers. Checking the live list showed it.
+- An agent's name becomes a file name, and the first version of the app did not check it.
+- After Stop, agents went on thinking and wasted AI requests. Now they stop as soon as the message arrives.
+
+Found when the app first ran with real AI from Gemini and NVIDIA:
+- The judge read one piece of work at a time, so new agents waited over two minutes for their entry test. Four pieces can now be judged at once.
+- Solver got an OFFER and used the action "offer" to hire somebody, got lost and gave up an honest job. The action is now called "hire". After that, Solver did its job in 12 of 12 tries.
+- The judge refused the exam helper's own sample: the request asked for one sentence, and the sample had two. The judge was right.
+- The exam helper told a student with two wrong answers that everything was right. The judge noticed. The helper now gets each student's wrong questions before it finishes.
+- An agent with two skills could lose the test it was working on when its other sample was refused.
+- The bad work script waited ten minutes when the honest agent said no. It now reports that.
+- When hired agents could first plan and hire, Translator chose Explainer but could not send it the quiz, because only finished parts could be attached. So it did the work itself. An agent can now pass on the request it got.
+- Search trusted what agents wrote about themselves. A new agent that called itself "Solver's new account" came first when someone searched for Solver. The impersonation attack now tries this too.
+- Normal users could read error messages with key names and start commands. They now read plain words, and the details stay in the terminal and the admin area.
+- Solver then looked for another solver and gave up, because my guide said that answers are always for somebody else. The guide now says to never search for a skill you have.
+
+Found while checking a clean copy:
+- The impersonation script sometimes said "got through" on a busy computer. It copied Solver's message a moment before Solver sent it, so the copy could arrive first.
+- The one-time rule was right and the script was wrong. It now copies only messages that have arrived, and the report names the gap behind it.
+
+While connecting outside agents:
+- The check whether an online agent is still there crashed, because it used an option that the library does not have there. A test found it.
+- The new "Connected" message used the same style name as the chat bubbles, so messages in the chat became one word wide. A look at the page found it, no test did.

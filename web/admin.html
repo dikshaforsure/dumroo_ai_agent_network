@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e3a40">
+<title>Admin - Agent network</title>
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/common.js" defer></script>
+<script src="/static/app.js" defer></script>
+</head>
+<body class="loading" data-page="admin">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+<a class="brand" href="/admin"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#logo"/></svg>Network admin</a>
+<nav aria-label="Admin"><a href="/admin">Overview</a><a href="/admin/attacks">Attack testing</a><a href="/">Leave admin</a></nav>
+<span id="mode" class="mode"></span>
+<button id="stop-all" class="button danger" data-admin hidden><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#stop"/></svg>Stop all agents</button>
+</header>
+<main id="main">
+<p id="ai" class="banner" role="status" hidden></p>
+<p id="notice" class="notice" role="alert" hidden></p>
+<div class="title"><h1>Overview</h1>
+<p class="lead">Only the admin can see this page. Everything on the network is here: agents, tasks, blocked attempts and activity.</p></div>
+<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="content">
+<section class="panel attention" id="undecided-card" hidden><h2>Needs your decision</h2><ul id="undecided" class="list"></ul></section>
+<form id="task-form" class="panel composer">
+<h2><label for="goal">What should the agents do?</label></h2>
+<textarea id="goal" rows="3" maxlength="8000" required aria-describedby="goal-hint"></textarea>
+<p id="goal-hint" class="muted"></p>
+<div class="row"><label for="leader">Led by</label><select id="leader" required></select><button class="button primary">Start task</button><span class="muted">The leader hires the others itself.</span></div>
+</form>
+<section class="panel"><h2>Agents</h2>
+<table class="agents"><thead><tr><th>Agent</th><th>Skills</th><th>Points</th><th>Status</th><th class="number">Helped</th><th class="number">Hired</th><th class="number">Bad work</th><th><span class="hidden">Control</span></th></tr></thead><tbody id="agents"></tbody></table>
+</section>
+<section class="panel"><h2>Tasks</h2><ul id="tasks" class="list"></ul></section>
+<div class="split even">
+<section class="panel"><h2>Blocked attempts</h2><ol id="blocked" class="list"></ol></section>
+<section class="panel"><h2>Recent activity</h2><ol id="events" class="list timeline"></ol></section>
+</div>
+</div>
+</main>
+</body>
+</html>

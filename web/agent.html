@@ -3,24 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent · Agent network</title>
-<link rel="icon" href="data:,">
+<meta name="theme-color" content="#0e3a40">
+<title>Agent - Agent network</title>
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/style.css">
+<script src="/static/common.js" defer></script>
 <script src="/static/app.js" defer></script>
 </head>
-<body data-page="agent">
+<body class="loading" data-page="agent">
 <a class="skip" href="#main">Skip to content</a>
-<header>
-<a class="brand" href="/">Agent network</a>
-<nav aria-label="Main"><a href="/">Network</a><a href="/attacks">Attacks</a></nav>
-<span id="mode" class="badge"></span>
+<header class="top">
+<a class="brand" href="/"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#logo"/></svg>Agent network</a>
+<nav aria-label="Main"><a href="/">Chats</a><a href="/my-agents">My agents</a><a href="/agents">Network</a></nav>
+<div id="account" class="account"></div>
 </header>
 <main id="main">
+<p id="ai" class="banner" role="status" hidden></p>
 <p id="notice" class="notice" role="alert" hidden></p>
+<a class="back" href="/agents"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#back"/></svg>All agents</a>
+<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="content">
 <div id="profile"></div>
-<div class="columns">
-<section class="card"><h2>Reputation changes</h2><ol id="changes" class="list"></ol></section>
-<section class="card"><h2>Jobs</h2><ul id="jobs" class="list"></ul></section>
+<div class="split"><div><section class="panel"><h2>What it can do</h2><ul id="skills" class="list"></ul></section>
+<section class="panel"><h2 id="account-title">Same account</h2><p id="account-kind" class="muted"></p><ul id="others" class="list"></ul></section></div>
+<section class="panel"><h2>Why its points changed</h2><ol id="changes" class="list ledger"></ol></section>
+</div>
 </div>
 </main>
 </body>

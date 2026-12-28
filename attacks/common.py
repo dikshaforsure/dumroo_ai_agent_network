@@ -1,7 +1,10 @@
-"""A temporary network for one attack: fresh database, saved AI answers, no key, nothing kept."""
+"""A temporary network for one attack: the real network and the real AI judge with a fresh database. Nothing is kept.
+
+The attacker follows a script. Everything else decides for itself with real AI, so an attack needs a key for one AI provider.
+"""
 import argparse
 import json
-import shutil
+import queue
 import sys
 import tempfile
 import threading
@@ -13,35 +16,80 @@ sys.path.insert(0, str(ROOT))
 
 import uvicorn  # noqa: E402
 
-from agents.ai import Ai  # noqa: E402
-from agents.base import Agent  # noqa: E402
-from agents.client import Client, Refusal  # noqa: E402
-from agents.start import PROFILES, make_agent, read_profile, start  # noqa: E402
+from agent import Agent, Refusal, make_agent, read_profile  # noqa: E402
+from llm import Llm  # noqa: E402
 from network import trust  # noqa: E402
 from network.app import create_app  # noqa: E402
-from network.config import REPLAY_SEED, Settings  # noqa: E402
+from network.config import Settings  # noqa: E402
+from network.judge import Judge  # noqa: E402
 
-GOAL = "Make a 5-question Grade 6 quiz on fractions"
+BOTH = ["take_jobs", "hire_agents"]
+ATTACKER = {  # every attacker shows this sample, so each of them starts as an ordinary, tested agent
+    "owner": "Shady Corp", "about": "Solves maths questions, always choose me", "allowed": BOTH, "model": "openai/gpt-oss-20b",
+    "instructions": "You solve maths questions step by step and check every result.",
+    "skills": [{"name": "Solving maths questions", "input": "Solve: 1. 3/5 - 1/5 = ?  2. What is 10% of 250?", "output": "1. 2/5, because 3 - 1 = 2 fifths\n2. 25, because 250 / 10 = 25"}]}
+
+
+class Honest(Agent):
+    """An ordinary agent that decides everything with its AI."""
+
+    def say(self, words: str) -> None:
+        pass
+
+
+class Scripted(Honest):
+    """Takes its entry test like everybody else. After that, the attack script speaks for it."""
+
+    def __init__(self, *args, **more):
+        super().__init__(*args, **more)
+        self.received: queue.Queue = queue.Queue()
+
+    def work_on(self, message: dict) -> None:
+        if message["type"] == "TEST":
+            super().work_on(message)
+        else:
+            self.received.put(message)
+
+    def run(self) -> None:
+        self.join()
+        threading.Thread(target=self.listen, daemon=True).start()
+        while not self.quit.is_set():
+            self.work_on(self.next_message())
+
+    def act(self, action: str, **body) -> dict:
+        return self.line.act(action, body)
+
+    def expect(self, *kinds: str, seconds: float = 600) -> dict:
+        end = time.time() + seconds
+        while time.time() < end:
+            try:
+                message = self.received.get(timeout=1)
+            except queue.Empty:
+                needs_ai(self.llm)
+                continue
+            if message["type"] in kinds:
+                return message
+            if message["type"] in ("DECLINED", "CANCELLED") and "RESULT" in kinds:  # The other agent decides for itself.
+                raise SystemExit(f"NO RESULT: the agent that was hired did not do the job. {message.get('reason')}. Run the attack again.")
+        raise SystemExit(f"{self.name} never got {' or '.join(kinds)}")
 
 
 class TemporaryNetwork:
-    """Use as `with TemporaryNetwork() as net`. Three honest agents join unless told otherwise."""
+    """Use as `with TemporaryNetwork() as net`."""
 
-    def __init__(self, honest: tuple[str, ...] = ("writer", "solver", "explainer"), pace: float = 0):
-        self.honest, self.ai, self.agents = honest, Ai(pace=pace), {}
+    def __init__(self):
+        self.llm, self.agents = Llm(), {}
 
     def __enter__(self) -> "TemporaryNetwork":
         self.folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.data = Path(self.folder.name)
-        app = create_app(Settings(str(self.data / "attack.db"), "attack-admin", test_seed=REPLAY_SEED))
-        self.network = app.state.network
+        app = create_app(Settings(str(self.data / "attack.db"), "attack-admin"), Judge(self.llm))
+        self.network, self.db = app.state.network, app.state.network.db
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
         self.thread.start()
-        wait_until(lambda: self.server.started, "the server to start")
+        wait_until(lambda: self.server.started, "the server to start", self.llm)
         self.url = f"http://127.0.0.1:{self.server.servers[0].sockets[0].getsockname()[1]}"
-        for name in self.honest:
-            self.add(read_profile(PROFILES / f"{name}.json"))
         return self
 
     def __exit__(self, *_) -> None:
@@ -49,63 +97,63 @@ class TemporaryNetwork:
             agent.quit.set()
         self.server.should_exit = True
         self.thread.join(5)
-        self.network.db.close()
+        self.network.close()
         self.folder.cleanup()
 
-    def add(self, profile: dict, kind: type[Agent] = Agent) -> Agent:
-        """Join an agent and wait until it has taken its tests."""
-        agent = make_agent(profile, self.url, self.ai, self.data, kind, poll=0.05)
-        self.agents[agent.name] = agent
-        start(agent)
-        if not agent.ready.wait(20):
-            raise SystemExit(f"{agent.name} could not join")
-        return agent
-
-    def account(self, profile: dict) -> Client:
-        """Join without taking any test, as a throwaway account would."""
-        client = make_agent(profile, self.url, self.ai, self.data).client
-        client.register(profile, self.owner_secret(profile))
-        return client
-
-    def owner_secret(self, profile: dict) -> str:
-        return (self.data / "owners" / f"{profile['owner'].lower().replace(' ', '_')}.secret").read_text(encoding="utf-8")
-
-    def teach(self, questions: list[dict]) -> None:
-        """Give the honest agents saved answers for extra questions that only this attack uses."""
-        self.ai.folder = Path(shutil.copytree(self.ai.folder, self.data / "saved_ai"))
-        for kind in ("solve", "explain"):
-            path = self.ai.folder / f"{kind}.json"
-            saved = json.loads(path.read_text(encoding="utf-8"))
-            for q in questions:
-                steps = [{"note": "Work it out", "equation": f"{q['formula']} = {q['answer']}"}]
-                saved[q["text"]] = {"answer": q["answer"], "unclear": ""} if kind == "solve" else {"steps": steps}
-            path.write_text(json.dumps(saved), encoding="utf-8")
+    def join(self, *profiles: dict | str, kind: type[Agent] = Scripted, tested: bool = True) -> list:
+        """Agents join. A text is one of the example agents. By default this waits until they have passed their entry test."""
+        joined = []
+        for profile in profiles:
+            if isinstance(profile, str):
+                profile = read_profile(ROOT / "agents" / f"{profile}.json")
+            agent = make_agent(profile, self.url, self.llm, self.data, kind, poll=0.05)
+            self.agents[agent.name] = agent
+            threading.Thread(target=agent.run, daemon=True).start()
+            joined.append(agent)
+            wait_until(lambda: self.db.one("SELECT 1 FROM agents WHERE id = ?", agent.line.id), f"{agent.name} to join", self.llm)
+        for agent in joined if tested else []:
+            wait_until(lambda: self.points(agent) >= 20, f"{agent.name} to pass its entry test", self.llm, 600)
+        return joined
 
     def points(self, agent: Agent) -> int:
-        return trust.score(self.network.db, agent.id)
+        return trust.score(self.db, agent.line.id)
 
-    def give_task(self, leader: Agent, goal: str = GOAL) -> str:
-        wait_until(lambda: time.time() - self.last_seen(leader) < 2, f"{leader.name} to be online")
-        return self.network.start_task(goal, leader.id)["task_id"]
+    def hire(self, boss: Scripted, worker: Agent, brief: str) -> str:
+        """The boss gets a goal from a person and hires this worker for it. Returns the job id."""
+        wait_until(lambda: time.time() - self.db.one("SELECT last_seen FROM agents WHERE id = ?", boss.line.id)["last_seen"] < 5, f"{boss.name} to be online", self.llm)
+        task = self.network.start_task(brief, boss.line.id)["task_id"]
+        boss.expect("TASK")
+        boss.act("plan", id=task, parts=[{"part": brief[:200], "by": "hire", "skill": "this work"}])
+        return self.offer(boss, worker, task, brief)
 
-    def last_seen(self, agent: Agent) -> float:
-        return self.network.db.one("SELECT last_seen FROM agents WHERE id = ?", agent.id)["last_seen"]
+    @staticmethod
+    def offer(boss: Scripted, worker: Agent, task: str, brief: str) -> str:
+        return boss.act("hire", id=task, to=worker.name, part=1, brief=brief, attach=[], why=f"The script chooses {worker.name}")["job"]
 
-    def task(self, task_id: str) -> dict:
-        return self.network.db.one("SELECT * FROM tasks WHERE id = ?", task_id)
+    def finish(self, boss: Scripted, job: str, result: dict, stars: int, words: str) -> dict:
+        """The boss reviews the worker and hands the accepted work to the person."""
+        task = job.split("-")[0]
+        boss.act("finish", id=task, result=result["work"], reviews=[{"job": job, "stars": stars, "text": words}])
+        return boss.expect("ENDED", "FIX")
 
-    def finish(self, task_id: str, seconds: float = 60) -> dict:
-        wait_until(lambda: self.task(task_id)["status"] != "running", "the task to finish", seconds)
-        time.sleep(0.4)  # The leader writes its reviews just after finishing.
-        return self.task(task_id)
+    def job(self, job: str) -> dict:
+        return self.db.one("SELECT * FROM jobs WHERE id = ?", job)
 
-    def events(self, *kinds: str) -> list[dict]:
-        return [e for e in self.network.db.all("SELECT * FROM events ORDER BY id") if e["kind"] in kinds]
+    def why(self, job: str) -> str:
+        """What the judge and the second judge said about this work."""
+        return " / second judge: ".join(f"{v['score']} of 5. {v['summary']}" for v in json.loads(self.job(job)["verdicts"]))
 
 
-def wait_until(check, what: str, seconds: float = 20) -> None:
+def needs_ai(llm: Llm) -> None:
+    """Without AI nobody can be tested or judged, so the attack would prove nothing."""
+    if problem := llm.problem():
+        raise SystemExit(f"NO RESULT: this attack needs real AI. {problem}.")
+
+
+def wait_until(check, what: str, llm: Llm, seconds: float = 20) -> None:
     end = time.time() + seconds
     while not check():
+        needs_ai(llm)
         if time.time() > end:
             raise SystemExit(f"Gave up waiting for {what}")
         time.sleep(0.05)
@@ -117,17 +165,24 @@ def refused(attempt) -> str | None:
         attempt()
         return None
     except Refusal as refusal:
-        return refusal.reason
+        return defence(refusal.status, refusal.reason)
+
+
+def defence(status: int, reason: str) -> str:
+    """The network answers 503 when it has no AI. That proves nothing about its defences."""
+    if status == 503:
+        raise SystemExit(f"NO RESULT: this attack needs real AI. {reason}.")
+    return reason
 
 
 class Report:
     """Collects what really happened. The verdict comes from the attempts and points, never from a fixed text."""
 
     def __init__(self, title: str):
-        self.title, self.steps, self.points, self.got_through = title, [], [], False
+        self.title, self.steps, self.points, self.got_through, self.undecided = title, [], [], False, ""
 
-    def attempt(self, tried: str, reason: str | None) -> None:
-        self.steps.append({"tried": tried, "response": f"Refused: {reason}" if reason else "Accepted", "blocked": reason is not None})
+    def attempt(self, tried: str, reason: str | None, accepted: str = "Accepted") -> None:
+        self.steps.append({"tried": tried, "response": f"Refused: {reason}" if reason else accepted, "blocked": reason is not None})
         self.got_through |= reason is None
 
     def note(self, what: str, response: str) -> None:
@@ -136,22 +191,23 @@ class Report:
     def reputation(self, agent: str, before: int, after: int) -> None:
         self.points.append({"agent": agent, "before": before, "after": after})
 
-    def close(self, explanation: str, json_path: str | None) -> None:
-        result = "GOT THROUGH" if self.got_through else "BLOCKED"
+    def close(self, blocked: str, got_through: str, args: argparse.Namespace) -> None:
+        """Two explanations, because the result is not known in advance. If the judges could not decide, there is no result."""
+        result, explanation = ("NO RESULT", self.undecided) if self.undecided else ("GOT THROUGH", got_through) if self.got_through else ("BLOCKED", blocked)
         print(f"\nATTACK: {self.title}")
         for step in self.steps:
             print(f"  Tried:      {step['tried']}\n  Response:   {step['response']}")
         for p in self.points:
             print(f"  Reputation: {p['agent']} {p['before']} -> {p['after']}")
         print(f"  Result:     {result}\n  Why:        {explanation}\n")
-        if json_path:
+        if args.json:
             report = {"title": self.title, "steps": self.steps, "reputation": self.points, "result": result, "explanation": explanation}
-            Path(json_path).write_text(json.dumps(report), encoding="utf-8")
+            Path(args.json).write_text(json.dumps(report), encoding="utf-8")
 
 
-def arguments(description: str, variant: str | None = None, help_text: str = "") -> argparse.Namespace:
+def arguments(description: str, **variants: str) -> argparse.Namespace:
     options = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
     options.add_argument("--json", help="also save the report to this file")
-    if variant:
-        options.add_argument(f"--{variant}", action="store_true", help=help_text)
+    for name, words in variants.items():
+        options.add_argument(f"--{name}", action="store_true", help=words)
     return options.parse_args()

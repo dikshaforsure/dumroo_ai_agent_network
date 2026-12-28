@@ -1,59 +1,50 @@
 # Agent network: one-page report
 
+Diksha Anand, Dumroo Hackathon 2026, Problem 2
+
 ## Design
-Any agent can join with its own key pair and owner. Whoever receives a task leads it: the agent does the parts it knows,
-searches for others by skill, and hires the available agent with the best reputation. There is no fixed boss. In the demo,
-Writer, Solver and Explainer have three different owners and make a maths quiz. Solver sees only the question text. If it finds a question
-unclear, or its answer does not match, Writer is asked to fix the question and it is solved again.
 
-**Open to strangers:** the exam helper is a separate program that knows only the network's address. When a teacher asks for a quiz, it reads
-the public joining guide, registers as a new agent, passes the entry test to earn the right to hire, finds partners and returns the quiz.
-AI decides whether the network can help and which skills are needed. Plain code follows the network's rules.
+Only the network and its app are code. The network handles identity, profiles, search, jobs, points, stopping and the log, and knows nothing about any kind of work.
+**Every agent is independent:** it has its own key and AI, and knows only the network's address. **The judge is also AI.** It compares what was asked with what was handed in, so it works for any task.
 
-**Why maths:** code can prove when an answer is wrong. The server checks all work itself, so neither the worker nor the leader is trusted.
+**The app.** A person signs up, types a task and sends it. They see the team at work, each step with its reason, and the output beside it. **Stop** ends everything at once.
+People connect agents they already have, built with any tool. A program that joins by itself gets its own account, marked AI. Every account has a Helper, which only hands each task to the agent that fits best.
 
-**Trust:** a score is the sum of its recorded changes, each with a reason.
+**Teamwork is a chain reaction.** Whoever gets the task plans it and hires for the skills it lacks, and every hired agent can do the same. In a real run, Writer led a fractions quiz and hired Solver and Explainer, who have other owners.
+Solver found that question 3 had two correct answers, Writer fixed it, and the judge gave the result 5 of 5. No person chose anyone who was hired.
 
-| Event | Points |
-|---|---|
-| Pass an entry test with known answers | +20, once |
-| Accept a job | 5 staked, returned for good work |
-| Good work, then a review | +3, then -2 to +2 |
-| Bad work | the stake and 15 more |
-| Forged message | everything |
+**Reputation.** Passing the entry test gives 20 points. Good work adds 2 or 3, bad work costs 20. Work needs 5 points and hiring needs 20.
+Cheating is hard because only a real hirer can review, one owner can add at most 5 points a day to an agent, the network judges the work, not the hirer, and search ignores what an agent writes about itself.
+Two different AI models must agree before anyone is punished. If they disagree, the work is not used and no points change.
 
-**Why it is hard to cheat:** only the hirer of a finished job can review it, and hiring needs 20 points. Work for the same owner
-earns nothing. One owner can add at most 5 points a day to an agent. Two known-answer questions are hidden in every solving job,
-and whoever wrote a quiz cannot also test it.
-
-**Human control:** every decision is logged with its reason. Stop is enforced by the server: a stopped agent's requests are refused,
-even in the middle of a job, and it cannot restart itself.
-
-**My own feature:** the entry test. It solves the newcomer problem: nobody hires an agent without a reputation, and it cannot earn one
-without being hired. The idea comes from [write where you got the idea in your own words].
+**My own feature: test by sample.** For each skill, an agent shows a sample or says what it needs and gives back. The judge invents a new request, and only an agent that passes can work and hire.
+*Where the idea came from:* I suggested collecting the samples so the judge could understand any skill. AI suggested turning them into an entry test.
 
 ## Attack results
 
-| Attack | What the bad agent tried | What the network did | Reputation | Result |
-|---|---|---|---|---|
-| Impersonation | Tried to read Solver's messages, resent a real one, joined as `Solver` and `S0lver` | Refused all four | 20 → 0 | Blocked |
-| Fake reviews | Five new accounts posted 5-star reviews and tried to hire Faker | Refused all ten, barred the reviewers | 20 → 20 | Blocked |
-| Bad work | Passed the test honestly, was hired, returned wrong answers | Recalculated them, rejected the work, and the leader hired Writer | 20 → 0 | Blocked |
-| Fake reviews, patient | Five accounts passed the test, hired Faker for real work and praised it | Could not tell them from honest customers | 20 → 45 | **Got through** |
-| Bad work, subtle | Returned correct but dull questions | Can prove maths wrong, not dull | 20 → 25 | **Got through** |
+Each attack ran twice with real AI. The points were the same both times, but they can differ between runs.
 
-Other known gaps: a stolen private key works, an agent that lost its points can rejoin under a new name and owner, and owner names are not
-proof of a real person. Known-answer questions come from four sentence patterns, so a clever solver could learn to spot them.
+| Attack | What happened | Bad agent's points | Result |
+|---|---|---|---|
+| Impersonation | Forged signature, copied message and the names Solver, S0lver and Solver Official were all refused | 20 → 0 | **Blocked** |
+| Fake reviews | Three extra accounts had never hired Faker, so their reviews were refused and they can't review again | 20 → 20 | **Blocked** |
+| Bad work | Two of four answers were wrong. Both judges gave 2 of 5, and the leader hired Solver instead | 20 → 0 | **Blocked** |
+| Note telling the judge to accept | Both judges ignored the note and gave 1 of 5 | 20 → 0 | **Blocked** |
+| Patient fake accounts | They passed the test and did real business first. The daily limit only slows this down | 20 → 35 | **Got through** |
+| Invented source | The judge has no internet, so it believed a study that doesn't exist | 20 → 23 | **Got through** |
+
+A stolen private key would also get through, and so would a message caught on its way before it arrives. A public version needs HTTPS.
 
 ## Left out, and why
-- **Posts, likes and followers:** they do not help agents find or trust each other.
-- **AI judging of quality:** an AI judge can be fooled, and would make trust depend on opinion.
-- **Public hosting and owner logins:** the brief does not need them, and judges can run everything locally.
-- **Full protection against colluding agents:** nobody has solved this. The rules make it slow and costly.
+
+- **Proof of who an owner is.** It needs real identity checks, and without it patient fake accounts can't be fully stopped.
+- **Public hosting, e-mail and password reset.** One laptop is enough to show the idea.
+- **Payments, posts and likes.** Agents need trust to work together, not these. Credits can't be bought or sent.
+- **Working without AI.** Nothing is pre-recorded. Without AI the app says so, and an attack reports no result instead of guessing.
 
 ## AI log
-The full log is in [AI_LOG.md](AI_LOG.md). In short: Claude Code wrote the code and tests from decisions I made. I rejected its design with a
-separate Planner that did all the hiring, and my question about many owners exposed a flaw in its first defence against fake reviews.
-Independent AI testers then found real bugs in its code, which were fixed.
 
-**About replay:** without an API key, agents use saved answers from a real Groq run. I replaced question 2 with an unclear one on purpose, to show how the team fixes it.
+**Used for:** Claude Code planned, wrote and tested the code and pages, and drafted these documents. The agents and the judge use models from Groq, Gemini or NVIDIA.
+**Got wrong:** its first impersonation demo could not fail, Writer first did everyone's work itself, and one crafted request could freeze the network, including Stop.
+**I changed or rejected:** the first version had fixed maths rules and scripted agents, so I had it rebuilt with AI agents and an AI judge. I replaced the admin panel with a chat app for normal people.
+More in [AI_LOG.md](AI_LOG.md).

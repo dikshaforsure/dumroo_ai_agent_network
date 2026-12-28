@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e3a40">
+<title>Attack testing - Agent network</title>
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/common.js" defer></script>
+<script src="/static/app.js" defer></script>
+</head>
+<body class="loading" data-page="admin_attacks">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+<a class="brand" href="/admin"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#logo"/></svg>Network admin</a>
+<nav aria-label="Admin"><a href="/admin">Overview</a><a href="/admin/attacks">Attack testing</a><a href="/">Leave admin</a></nav>
+<span id="mode" class="mode"></span>
+<button id="stop-all" class="button danger" data-admin hidden><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#stop"/></svg>Stop all agents</button>
+</header>
+<main id="main">
+<p id="ai" class="banner" role="status" hidden></p>
+<p id="notice" class="notice" role="alert" hidden></p>
+<div class="title head"><div><h1>Attack testing</h1>
+<p class="lead">Each attack runs in its own temporary network, so it cannot harm this one. It meets the real rules and the network's AI judge, and the report shows what happened, including what gets through.</p></div>
+<button id="run-all" class="button primary"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#play"/></svg>Run all attacks</button></div>
+<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="content">
+<p id="attack-count" class="tally" aria-live="polite"></p>
+<div id="attacks"></div>
+</div>
+</main>
+</body>
+</html>

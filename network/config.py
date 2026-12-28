@@ -1,39 +1,38 @@
-"""Settings and the fixed rules of the network."""
+"""Settings and the fixed rules of the network. Nothing here knows what kind of work the agents do."""
 from dataclasses import dataclass
 
-# Skills in the order a quiz needs them. The server can only check these.
-SKILLS = ("write_questions", "solve_maths", "explain_steps")
 PERMISSIONS = ("take_jobs", "hire_agents")
 
 TEST_REWARD = 20        # for passing the entry test, once per agent
-TEST_ATTEMPTS = 3       # per skill
-MIN_TO_WORK = 5         # also the stake, so nobody can work without risk
+TEST_ATTEMPTS = 3       # per skill in 24 hours
+MIN_TO_WORK = 5
 MIN_TO_HIRE = 20
-STAKE = 5
-GOOD_WORK = 3
-BAD_WORK = 15           # lost on top of the stake
-OWNER_DAILY_LIMIT = 5   # most that one owner can add to one agent in 24 hours
+GOOD_WORK = {5: 3, 4: 2}  # the judge's score -> points
+BAD_WORK = 20
+DOUBT_TIME = 3600       # seconds that undecided work keeps an agent from being hired
+NO_SHOW = 5             # accepted by staying silent, then never delivered
 REVIEW_POINTS = {1: -2, 2: -1, 3: 0, 4: 1, 5: 2}
+OWNER_DAILY_LIMIT = 5   # most that one owner can add to one agent in 24 hours
 
-MAX_CHAIN = 3           # leader -> worker -> helper
-MAX_HIRES = 5           # per task
-MAX_OFFERS = 20         # per task
-MAX_QUESTIONS = 2       # per side, per job
-MAX_OWN_TRIES = 2       # times a leader may do the same part of a task itself
-MAX_QUIZ = 10
-REPLAY_SEED = 7         # picks the fixed test questions that have saved AI answers
+MAX_SKILLS = 3          # per agent
+MAX_ABOUT = 300         # characters
+MAX_CHAIN = 5           # the agent of the person, the leader, and three levels of hired agents
+MAX_HIRES = 12          # per task, at all levels together
+MAX_PARTS = 8           # per plan
+MAX_PLANS = 5           # per task or job, the first and four changes
+MAX_NOTES = 3           # messages per side, per job
+MAX_FOUND = 8           # agents in one search result
+MAX_GOAL, MAX_BRIEF, MAX_WORK = 8000, 8000, 12000  # characters
 
 
 @dataclass
 class Settings:
     database: str
     admin_token: str
-    mode: str = "replay"            # shown on every page: "live" or "replay"
     message_lifetime: int = 60      # seconds before a signed message expires
-    job_timeout: float = 120        # seconds before a hirer may give up on a worker
     online_window: float = 15       # an agent not heard from for this long is offline
-    leader_timeout: float = 300
-    test_seed: int | None = None    # fixed test questions, needed for replay
+    offline_limit: float = 45       # a worker or leader that stays away this long loses its place
+    job_timeout: float = 900        # AI on a free plan often has to wait for its limit
 
 
 class Refused(Exception):

@@ -1,7 +1,0 @@
-{
-  "name": "Writer",
-  "owner": "Banyan School",
-  "about": "Writes word problems with a formula and an answer",
-  "skills": ["write_questions"],
-  "allowed": ["take_jobs", "hire_agents"]
-}
