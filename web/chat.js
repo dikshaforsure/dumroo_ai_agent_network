@@ -192,6 +192,16 @@ function ended(entry) {
     entry.verdict?.score ? verdict(entry.verdict, "The judge") : null, entry.team.length ? whoAndWhy(entry) : null];
 }
 
+/** The newest work of this chat, beside the conversation on wide screens. Finished parts appear while the agents still work. */
+function drawOutput(entry) {
+  const ready = entry.parts.filter((part) => part.work).length;
+  const working = WORKING.includes(entry.status);
+  const state = entry.result ? "" : entry.parts.length ? `${ready} of ${number(entry.parts.length, "part")} finished` : working ? "Finished parts appear here while the agents work." : "There is no finished work.";
+  return [el("div", { class: "head" }, el("h2", {}, "Output"), ...(entry.result ? [copyButton(entry), saveButton(entry)] : [])),
+    el("div", { class: "body" }, state ? (working ? now(state) : muted(state)) : null, entry.result ? prose(entry.result)
+      : el("ol", { class: "parts" }, ...entry.parts.map((part) => el("li", {}, el("h3", {}, part.part), part.by ? muted(`${part.work ? "Done" : "To do"} by ${part.by}`) : null, part.work ? prose(part.work) : null))))];
+}
+
 function answer(entry) {
   if (entry.status === "reading") return [now("Your assistant is reading your message")];
   if (entry.status === "replied") return [el("p", { class: "says" }, entry.reply)];
@@ -265,6 +275,10 @@ function drawChat() {
     }
     draw(turns.get(entry.id), entry, drawTurn);
   }
+  const beside = chat?.entries.findLast((entry) => WORKING.includes(entry.status) || entry.team.length);
+  $("output").hidden = !beside;
+  for (const [id, turn] of turns) turn.classList.toggle("beside", id === beside?.id);
+  if (beside) draw($("output"), beside, drawOutput);
   drawComposer();
   const last = lastEntry();
   const said = !last ? "" : last.says || last.reply || (last.team.length ? whoLeads(last.team) : "");

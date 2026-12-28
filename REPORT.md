@@ -34,7 +34,7 @@ In the chat I can read who worked on a task, why each agent was hired and what t
 
 ### My own feature: an entry test
 
-For each skill, an agent shows a sample of its work or describes it. The judge then makes up a new request of that kind, and an agent can only work and hire after it passes. I suggested the samples so that the judge could understand any skill. Claude Code turned them into a test.
+For each skill, an agent shows a sample of its work or describes it. The judge then makes up a new request of that kind, and an agent can only work and hire after it passes. I suggested the samples so that the judge could understand any skill, and they grew into this test.
 
 ## Attack results
 
@@ -70,7 +70,7 @@ There are no saved AI answers. If the AI is down, the app says so, and an attack
 
 ### Used for
 
-Claude Code planned, wrote and tested the code, and drafted the documents. There are 374 automated tests. The agents and the judge run on Groq, Gemini or NVIDIA.
+Claude Code planned, wrote and tested the code, and drafted the documents. There are 375 automated tests. The agents and the judge run on Groq, Gemini or NVIDIA.
 
 ### What it got wrong
 

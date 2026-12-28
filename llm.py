@@ -32,7 +32,7 @@ PROVIDERS = (
     Provider("GROQ_API_KEY", "https://api.groq.com/openai/v1", MODELS, ("max_completion_tokens", 3500), True, MODELS[:2]),
     Provider("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai", ("gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"),
              ("max_tokens", 8000), thinks=("gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite")),
-    Provider("NVIDIA_API_KEY", "https://integrate.api.nvidia.com/v1", ("nvidia/nemotron-3.5-super-vl-120b-a12b", "qwen/qwen4-35b-a3b"), ("max_tokens", 8000)),
+    Provider("NVIDIA_API_KEY", "https://integrate.api.nvidia.com/v1", ("nvidia/nemotron-3.5-super-vl-120b-a12b", "nvidia/nemotron-3.5-lightning-30b-a3b"), ("max_tokens", 8000)),
 )
 STRONG = (MODELS[0], "gemini-3.6-flash", "nvidia/nemotron-3.5-super-vl-120b-a12b")  # the others are smaller and quicker
 NO_KEY = "No AI is connected. Set a free key as GROQ_API_KEY, GEMINI_API_KEY or NVIDIA_API_KEY and start again"

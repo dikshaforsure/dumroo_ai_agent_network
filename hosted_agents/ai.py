@@ -7,7 +7,7 @@ import urllib.request
 
 SERVICES = (("GROQ_API_KEY", "https://api.groq.com/openai/v1", ("openai/gpt-oss-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"), "max_completion_tokens", 3500),
             ("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai", ("gemini-3.5-flash-lite", "gemini-3.6-flash"), "max_tokens", 8000),
-            ("NVIDIA_API_KEY", "https://integrate.api.nvidia.com/v1", ("qwen/qwen4-35b-a3b",), "max_tokens", 8000))
+            ("NVIDIA_API_KEY", "https://integrate.api.nvidia.com/v1", ("nvidia/nemotron-3.5-super-vl-120b-a12b", "nvidia/nemotron-3.5-lightning-30b-a3b"), "max_tokens", 8000))
 PATIENCE = 100  # seconds for one answer. The network waits for two minutes
 
 

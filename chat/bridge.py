@@ -105,7 +105,7 @@ class Work:
                 elif work := self.hire(said):
                     asked += f"\n\n--- Work from the agent that you hired for \"{said['skill']}\" ---\n{work}"
                 else:
-                    asked += f"\n\n--- Nobody could do this for you: \"{said['skill']}\". Answer without it, or refuse if that is not possible. ---"
+                    asked += f"\n\n--- Nobody could do this for you: \"{said['skill']}\". If it needs more than one skill, hire for one skill at a time. Otherwise answer without it, or refuse if that is not possible. ---"
                 continue
             mistakes = self.hand_in(said)
             asked = f"{self.request}\n\n--- Your earlier answer ---\n{said}\n\n--- The judge found these mistakes. Answer again, completely ---\n- " + "\n- ".join(map(str, mistakes))

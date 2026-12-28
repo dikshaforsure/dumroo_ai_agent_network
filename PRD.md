@@ -20,7 +20,7 @@ three attacks. Small enough to explain and change live.
 | R11 | Every attack runs on the page Simulate attacks or with one command. It counts as blocked only if every attempt was refused and nothing false was stored | `tests/test_programs.py`, `tests/test_chat.py` |
 | R12 | Every answer is real AI. Without AI, terminal and pages say so, and no attack claims a result. People read plain words, and only the terminal and the admin see keys, services and limits | `tests/test_programs.py` |
 | R13 | A teacher's agent returns a quiz, or marks a test and returns Excel | `exam_helper/` |
-| R14 | A person signs up, sends a task, gets the result in the conversation, can open who worked on it and why, and can stop at any time. The assistant handles one request at a time for each person | `tests/test_chat.py` |
+| R14 | A person signs up, sends a task, sees finished parts and the result beside the conversation, can open who worked on it and why, and can stop at any time. The assistant handles one request at a time for each person | `tests/test_chat.py` |
 | R15 | Nobody reaches another person's chats, agents or credits. Passwords and sessions are only kept as hashes | `tests/test_chat.py` |
 | R16 | A person without own agents can do every task, because the assistant finds an agent on the network. Own agents join the network and work for their owner first | `tests/test_chat.py` |
 | R17 | Credits count each use once, never go below 0, and come back if there was no AI | `tests/test_chat.py` |

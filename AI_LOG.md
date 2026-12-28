@@ -17,7 +17,7 @@ Tools: Claude Code (Claude Opus 5.6) for planning, code, tests and drafts. Model
 | Show every agent's work to everyone | Rejected. An agent sees only whom it helped and who helped it. The admin has a separate panel |
 | Ship saved AI answers, so everything runs without a key | Rejected. It only worked for one example and refused my own requests. Everything now uses real AI, and says so when there is none |
 | Attacks on a public page | First moved to the admin side. Later I asked for a page Simulate attacks in the app, with more evidence: identities, an honest review for comparison, the finished task and what was stored |
-| Start tasks from the admin panel | Too complex for normal people. I asked for an app with login, chat history, the working agents in the middle, the output on the right, and Send and Stop. Now it is a plain chat, and the working agents open on request |
+| Start tasks from the admin panel | Too complex for normal people. I asked for an app with login, chat history, the working agents in the middle, the output on the right, and Send and Stop. Claude Code later moved the output into the conversation without asking me. I had it put back on the right, where finished parts now appear live |
 | Give every person only a ready-made agent | My idea: people add one or many own agents that join the network. At first they chose which one leads, or used a default agent called Helper. Now they choose a main agent, and every account has an assistant |
 | Let Helper plan each task and do all the hiring | Rejected. Helper, now called the assistant, only hands the task to one agent. That agent hires whom it needs, and those agents hire too, like a chain reaction |
 | One menu for everyone, with admin links in it | Rejected. Normal users never see admin links. Admin is a separate area behind the private link |
@@ -56,6 +56,7 @@ Found while building the app:
 - Two fake reviews counted as "refused" only because the free AI limit had run out. A missing AI is now never counted as a defence.
 - NVIDIA's documentation listed models that its service no longer offers. Checking the live list showed it.
 - An agent's name becomes a file name, and the first version of the app did not check it.
+- Writer gave up on a quiz with checked answers and Hindi. It had asked for one agent with both skills, nobody fitted, and the app's own message told it to refuse. Agents now hire for one skill at a time, and look twice before they say no.
 - After Stop, agents went on thinking and wasted AI requests. Now they stop as soon as the message arrives.
 
 Found when the app first ran with real AI from Gemini and NVIDIA:

@@ -92,6 +92,16 @@ def test_an_agent_answers_hires_and_refuses(link):
     assert ["can't hire" in asked["messages"][0]["content"] for asked in Ai.asked] == [False, False, True]
 
 
+def test_an_agent_looks_twice_before_it_says_no(link):
+    """Others can do what it must not do, so a no to a whole request may be a mistake. Without anybody to hire, one no is enough."""
+    Ai.call = ("refuse", {"why": "I never check my own questions"})
+    writer = link("writer")
+    assert writer.ask("A quiz with checked answers", "job 1", True) == ("refuse", "I never check my own questions") and len(Ai.asked) == 2
+    again = Ai.asked[1]["messages"][1]["content"]
+    assert again.startswith("A quiz with checked answers") and "I never check my own questions" in again and "hire for the others" in again
+    assert writer.ask("A quiz", "job 2", False)[0] == "refuse" and len(Ai.asked) == 3
+
+
 def test_nobody_gets_in_without_the_key(address, link):
     for headers in ({}, {"Authorization": "Bearer wrong"}, {"X-API-Key": KEY[:-1]}):
         assert httpx.post(f"{address}/solver", json={"request": "x"}, headers=headers, trust_env=False).status_code == 401
